@@ -378,10 +378,12 @@ export class Field {
   }
   const alive=new Set();
   for(const e of run.enemies){
-   const o=this.foes.get(e.id);alive.add(e.id);
+   let o=this.foes.get(e.id);alive.add(e.id);
+   if(!o){o=fieldActor(this.root,e.kind);this.foes.set(e.id,o);}
+   const seed=e.k??e.id.length*.91;
    o.g.visible=go&&this.visibleAt(camera,e.x,e.z,2.08)&&(e.hp>0||run.time-(e.lastHit??0)<1);
    if(!o.g.visible)continue;
-   const bob=.03*sin(t*4.5+e.k),w=e.action==='wind'?clamp(e.clock/e.duration):0;
+   const bob=.03*sin(t*4.5+seed),w=e.action==='wind'?clamp(e.clock/e.duration):0;
    o.g.position.set(e.x,.048+bob+(e.kind==='spirit'?.22:.0),e.z);
    o.g.rotation.y=e.dir;
    const hit=clamp(1-(run.time-(e.lastHit??-2))/.21);
@@ -396,7 +398,7 @@ export class Field {
      o.cloth.forEach((h,i)=>{h.rotation.set(.13*sin(t*5+i*.61),.18*cos(t*4.3-i*.56)+w*.28,.07*sin(t*3.7-i))});
     }
    }
-   if(e.kind==='spirit'){o.g.rotation.z=.10*sin(t*4.1+e.k);o.body.scale.y*=1+.08*sin(t*6+e.k)}
+   if(e.kind==='spirit'){o.g.rotation.z=.10*sin(t*4.1+seed);o.body.scale.y*=1+.08*sin(t*6+seed)}
    if(o.glow)o.glow.rotation.y=t*1.77;
   }
   for(const [id,o] of this.foes)if(!alive.has(id))o.g.visible=false;

@@ -23,7 +23,7 @@ Get-FileHash dist/VNBot-Mo-Trang.exe -Algorithm SHA256
 `desktop/build.py` gọi đúng trình đóng gói web của repo với UTF-8, biên dịch bằng `%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, rồi xác nhận đúng định dạng PE32+ GUI x64, dưới 8 MiB, và tài nguyên nhúng khớp từng byte. Trên Linux có thể dùng Mono `mcs` để **biên dịch chéo**; kết quả này không thay được nghiệm thu Windows. Dùng `--output THU_MUC` để đổi thư mục đích. Đầu ra:
 
 - `dist/VNBot-Mo-Trang.exe` và `dist/VNBot-Mo-Trang-Windows-x64.zip` (EXE, hướng dẫn, giấy phép và hash).
-- `dist/VNBot-Mo-Trang-Reforged-Offline.zip` (HTML gốc độc lập và các giấy phép).
+- `dist/VNBot-Mo-Trang-Reforged-Offline.zip` cho V1 hoặc `dist/VNBot-Mo-Trang-Rung-Chuong-Offline.zip` khi có chương II. Bảng `RELEASES` trong `desktop/build.py` chọn theo mô-đun thực sự nhúng trong HTML; CI chỉ tải lên đúng tên của lần dựng này. Tên gói Windows không thay đổi.
 - `dist/SHA256SUMS.txt` (SHA-256 của EXE và hai ZIP). So với bản băm độc lập của đúng bản dựng; checksum không thay cho chữ ký số.
 
 **Thành phần Microsoft:** lấy [Microsoft.Web.WebView2 1.0.3650.58](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58) từ NuGet, xác minh SHA-256 `911a472128c82ac8baa0c486c23342cc9dd6e7dc50d754e676726642ca065c60` trước khi mở. Có thể truyền `--sdk-package DUONG_DAN_NUPKG` để dựng không cần mạng. Gói Windows giữ `Microsoft.Web.WebView2.Core.dll` và `Microsoft.Web.WebView2.WinForms.dll` từ `lib/net462`, cùng `runtimes/win-x64/native/WebView2Loader.dll`, không sửa đổi. Hai tệp `LICENSE.txt` và `NOTICE.txt` của SDK được sao nguyên văn dưới tên `WEBVIEW2-LICENSE.txt` và `WEBVIEW2-NOTICE.txt`. Đi kèm cả giấy phép game, VNBot, Three.js và Lucide.

@@ -9,7 +9,7 @@ const HTML = (tag, className, content) => {
 const pick = (...a) => a.find(v => v !== undefined && v !== null);
 const finite = (x, fallback = 0) => Number.isFinite(Number(x)) ? Number(x) : fallback;
 const materialNames = {
-  ore: 'Quặng trăng', ember: 'Tàn lửa', moonOre: 'Quặng Nguyệt', moon_ore: 'Quặng trăng', ember: 'Tàn lửa',
+  ore: 'Quặng trăng', ember: 'Tàn lửa', coin:'Đồng chuông', moonOre: 'Quặng Nguyệt', moon_ore: 'Quặng trăng', ember: 'Tàn lửa', coin:'Đồng chuông',
   shard: 'Mảnh Chuông', bellShard: 'Mảnh Chuông', bell_shard: 'Mảnh Chuông',
   essence: 'Nguyệt Tinh', echo: 'Dư Âm', petals: 'Cánh Sen', petal: 'Cánh Sen'
 };
@@ -49,9 +49,9 @@ function iconButton(title, text, action, extra) {
   return b;
 }
 export class InventoryUI {
-  constructor({onEquip,onUpgrade,onClose}={}) {
-    this.onEquip=onEquip;this.onUpgrade=onUpgrade;this.onClose=onClose;
-    this.selected='';this.forge=false;this.engaged=false;this.view=null;this.lastFocus=null;
+  constructor({onEquip,onUpgrade,onBuy,onClose}={}) {
+    this.onEquip=onEquip;this.onUpgrade=onUpgrade;this.onBuy=onBuy;this.onClose=onClose;
+    this.selected='';this.forge=false;this.shop=false;this.engaged=false;this.view=null;this.lastFocus=null;
     this.root=HTML('aside','gear-overlay');this.root.hidden=true;this.root.id='inventoryOverlay';
     this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-labelledby','gearTitle');
     this.panel=HTML('section','gear-panel');this.root.append(this.panel);
@@ -64,6 +64,7 @@ export class InventoryUI {
       if(action==='select'){this.selected=id;this.paint(id);return;}
       if(action==='equip')this.route(this.onEquip,id);
       if(action==='upgrade')this.route(this.onUpgrade,id);
+      if(action==='buy')this.route(this.onBuy,id);
     });
     this.root.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.requestClose();return;}
@@ -76,13 +77,13 @@ export class InventoryUI {
       else e.stopPropagation();
     });
   }
-  open(view,{forge=false,engaged=false}={}) {
-    this.lastFocus=document.activeElement;this.view=view;this.forge=forge;this.engaged=engaged;
-    this.selected=this.equipped;this.message='';this.root.hidden=false;
+  open(view,{forge=false,shop=false,engaged=false}={}) {
+    this.lastFocus=document.activeElement;this.view=view;this.forge=forge;this.shop=shop;this.engaged=engaged;
+    this.selected=shop?(view?.merchant?.[0]?.id||''):this.equipped;this.message='';this.root.hidden=false;
     this.paint();this.root.querySelector('[data-gear-action="close"]')?.focus({preventScroll:true});
   }
-  update(view,{forge=this.forge,engaged=this.engaged}={}) {
-    this.view=view;this.forge=forge;this.engaged=engaged;
+  update(view,{forge=this.forge,shop=this.shop,engaged=this.engaged}={}) {
+    this.view=view;this.forge=forge;this.shop=shop;this.engaged=engaged;
     if(!this.root.hidden)this.paint(document.activeElement?.dataset?.gearId,document.activeElement?.dataset?.gearAction);
   }
   close() {
@@ -102,6 +103,7 @@ export class InventoryUI {
   get materials(){return asList(pick(this.view?.materials,this.view?.resources,this.view?.inventory?.materials,[])).filter(o=>o?.id)}
   paint(focusId,focusAction='select') {
     if(!this.view)return;
+    if(this.shop){this.paintShop(focusId,focusAction);return;}
     const header=HTML('header','gear-header'), heading=HTML('div','gear-headtext');
     heading.append(HTML('p','gear-breadcrumb','MỘ TRĂNG · ĐẦM VỌNG'),HTML('h2','gear-title',this.forge?'Lò rèn':'Hành trang'));
     heading.lastElementChild.id='gearTitle';
@@ -170,6 +172,51 @@ export class InventoryUI {
       const target=[...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId&&b.dataset.gearAction===focusAction&&!b.disabled)
         || [...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId);
       target?.focus({preventScroll:true});
+    }
+  }
+  paintShop(focusId,focusAction='select') {
+    const header=HTML('header','gear-header'), h=HTML('div','gear-headtext');
+    const title=HTML('h2','gear-title','Sạp Bà Lựu');title.id='gearTitle';
+    h.append(HTML('p','gear-breadcrumb','MỘ TRĂNG · RỪNG CHUÔNG MÙ'),title,
+      HTML('p','gear-subtitle','Đổi Đồng chuông lấy đồ dùng cho chuyến đi.'));
+    const back=iconButton('Đóng sạp hàng','Đóng','close','gear-secondary');back.prepend(uiIcon('x',{size:14}));header.append(h,back);
+    const wallet=finite(this.view.materials?.coin??0);
+    const account=this.view.account??{};
+    const summary=HTML('div','gear-summary gear-market-summary');
+    const value=HTML('span','gear-chip');value.append(HTML('span','gear-material','Đồng chuông'),HTML('b','gear-count',wallet));
+    summary.append(value,HTML('span',account.debt?'gear-market-debt':'gear-muted',account.line));
+    const body=HTML('div','gear-grid'), list=HTML('section','gear-list'), itemPanel=HTML('section','gear-details');
+    const offers=asList(this.view.merchant);
+    const item=offers.find(row=>row.id===this.selected)??offers[0];
+    this.selected=item?.id??'';
+    list.append(HTML('h3','gear-section-title','Hàng trong sạp'));
+    for(const o of offers){
+      const b=iconButton(o.name,'','select','gear-weapon');
+      b.dataset.gearId=o.id;b.setAttribute('aria-pressed',String(this.selected===o.id));
+      const ico=HTML('span','gear-glyph gear-glyph-market');ico.append(uiIcon(o.id==='resin'?'hammer':o.id==='settle'?'scroll-text':'backpack'));
+      const copy=HTML('span','gear-weapon-copy');
+      copy.append(HTML('span','gear-weapon-title',o.name),HTML('span','gear-muted',o.stock>0?finite(o.cost?.coin)+' Đồng chuông':'Đã bán hết'));
+      b.append(ico,copy);list.append(b);
+    }
+    if(item){
+      const cost=finite(item.cost?.coin);
+      itemPanel.append(HTML('span','gear-label',item.id==='settle'?'SỔ NỢ':'VẬT DỤNG'),
+        HTML('h3','gear-item-name',item.name),HTML('p','gear-muted',item.description));
+      const box=HTML('div','gear-cost'), line=HTML('div','gear-cost-line');
+      line.append(HTML('span','',item.id==='settle'?'Số cần trả':'Giá'),
+        HTML('b',wallet<cost?'gear-missing':'',cost+' Đồng chuông'));box.append(line);itemPanel.append(box);
+      const actions=HTML('div','gear-actions');
+      const b=iconButton('Xác nhận giao dịch',item.stock<1?'Hết hàng':item.id==='settle'?'Thanh toán':'Đổi lấy','buy','gear-primary');
+      b.dataset.gearId=item.id;b.disabled=!item.canBuy||this.engaged;actions.append(b);
+      if(!item.canBuy&&item.stock>0)actions.append(HTML('span','gear-muted',account.debt&&item.id!=='settle'?'Trả nợ trước khi mua.':'Chưa đủ Đồng chuông.'));
+      itemPanel.append(actions);
+    }else itemPanel.append(HTML('p','gear-muted','Chưa có món nào để đổi.'));
+    body.append(list,itemPanel);
+    const foot=HTML('footer','gear-footer');foot.append(HTML('span','gear-muted','Esc hoặc I để đóng'));this.live=HTML('span','gear-feedback',this.message);this.live.setAttribute('role','status');foot.append(this.live);
+    this.panel.replaceChildren(header,summary,body,foot);
+    if(focusId){
+      const b=[...this.panel.querySelectorAll('[data-gear-id]')].find(x=>x.dataset.gearId===focusId&&x.dataset.gearAction===focusAction&&!x.disabled);
+      b?.focus({preventScroll:true});
     }
   }
   detail(page,w) {

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./vnbot-ui.css">
 <link rel="stylesheet" href="./inventory-ui.css">
+ <link rel="stylesheet" href="./forest-ui.css">
 </head>
 <body data-state="menu">
 <main id="viewport">
@@ -42,7 +43,7 @@
   <aside id="mission" class="vnbot-panel" hidden>
    <div class="mission-head"><small>HÀNH TRÌNH</small><button id="openMap" title="Bản đồ (Tab)" aria-label="Bản đồ">↗</button></div>
    <strong id="missionText"></strong>
-   <div id="seals"><span id="sealNon" data-complete="false">◇ Ấn Lá</span><span id="sealRan" data-complete="false">◇ Ấn Gương</span></div>
+   <div id="seals"><span id="sealNon" data-complete="false">◇ Ấn Lá</span><span id="sealRan" data-complete="false">◇ Ấn Gương</span><span id="allyHint" class="ally-hint" hidden></span></div>
   </aside>
   <canvas id="minimap" width="299" height="212" aria-label="Bản đồ thu nhỏ"></canvas>
   <div id="regionBanner" hidden><small>ĐẦM VỌNG</small><h2></h2></div>
@@ -116,13 +117,14 @@
    <p class="map-legend">♦ Ấn chính · ○ Nhiệm vụ phụ · ✦ Đèn nghỉ · ▲ Vị trí Chưng</p>
   </div>
  </section>
- <section id="campChoice" class="screen center" hidden aria-label="Chọn số phận Chuông Tưởng Niệm">
+ <section id="campChoice" class="screen center" hidden aria-labelledby="choiceTitle">
   <div class="dialog">
    <div class="kicker">ĐIỆN CHUÔNG</div><h2 id="choiceTitle">Chuông Tưởng Niệm</h2><p id="choiceBody"></p>
    <div id="vowOptions">
     <button id="vowReturn" class="vnbot-button secondary"><strong>Trả chuông</strong><span>Thắp đèn nghỉ, mở cầu tắt và nhận Phù Hộ Bến.</span></button>
     <button id="vowKeep" class="vnbot-button secondary"><strong>Giữ chuông</strong><span>Nhận Chuông Vỡ. Không có đèn nghỉ và cầu tắt này.</span></button>
    </div>
+   <div id="forestOptions" class="forest-decisions" hidden></div>
    <button id="vowCancel" class="vnbot-button secondary">Chưa quyết</button>
   </div>
  </section>

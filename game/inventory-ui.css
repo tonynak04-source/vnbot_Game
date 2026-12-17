@@ -84,5 +84,10 @@
   .gear-header{position:sticky;top:0;z-index:1;background:var(--app-card,#1f1f1f);border-bottom:1px solid var(--app-border)}
 }
 .ui-icon{flex:none;width:1.1em;height:1.1em;vertical-align:-.15em;pointer-events:none}
-#inventoryToggle[data-ui-icon],#openMap[data-ui-icon],#mapClose[data-ui-icon]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+ body:is([data-state=play],[data-state=paused]) #inventoryToggle[data-ui-icon],#openMap[data-ui-icon],#mapClose[data-ui-icon]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 #openMap[data-ui-icon]{min-width:28px}
+.gear-market-summary{justify-content:flex-start;gap:9px 14px}
+.gear-market-debt{color:#f0c277;font:500 13px/19px var(--app-font)}
+.gear-glyph-market{background:#bc8a5720;color:#edc681}
+.gear-glyph-market svg{width:51%;height:51%}
+.gear-actions .gear-muted{align-self:center}

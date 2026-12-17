@@ -36,6 +36,7 @@ jobs:
         shell: bash
         run: node --test tests/*.test.mjs
       - name: Compile the portable x64 EXE and offline page
+        id: package
         run: python desktop/build.py
       - name: Verify PE, embedded HTML, notices and hashes
         run: python tests/desktop-pack.py
@@ -52,7 +53,7 @@ jobs:
       - name: HTML ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/VNBot-Mo-Trang-Reforged-Offline.zip
+          path: dist/${{ steps.package.outputs.offline }}
           archive: false
           if-no-files-found: error
           retention-days: 7

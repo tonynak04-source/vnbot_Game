@@ -37,6 +37,7 @@ const PATHS = {
   "chevron-right": [
     "m9 18 6-6-6-6"
   ],
+  "pause": ["M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z","M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"],
   "x": [
     "M18 6 6 18",
     "m6 6 12 12"
@@ -55,7 +56,7 @@ export function uiIcon(name,{size=16,className="ui-icon"}={}){
   return icon;
 }
 export function decorateGameControls(root=document){
-  for(const [id,name,replace] of [["inventoryToggle","backpack",false],["openMap","map",true],["mapClose","x",false]]){
+  for(const [id,name,replace] of [["inventoryToggle","backpack",true],["openMap","map",true],["pause","pause",true],["mapClose","x",false]]){
     const b=root.querySelector("#"+id);
     if(!b||b.dataset.uiIcon)continue;
     const icon=uiIcon(name);

@@ -1,0 +1,7 @@
+/* Tiny chapter-specific surfaces, using the base VNBot panel/buttons. */
+#campChoice .forest-decisions{display:grid;gap:8px;margin:14px 0 12px}
+#campChoice .forest-decisions[hidden],#campChoice #vowOptions[hidden]{display:none}
+#campChoice .forest-decisions button{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:44px;text-align:left;padding:10px 12px;line-height:1.3}
+#campChoice .forest-decisions kbd{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid #bad5ae4c;border-radius:5px;background:#d9e9cf15;color:#f4f6e2;font:600 11px system-ui}
+.ally-hint{margin-inline-start:8px;color:#d9ffb5;font-size:11px;white-space:nowrap}
+.ally-hint[hidden]{display:none}

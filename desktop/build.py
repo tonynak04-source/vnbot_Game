@@ -28,7 +28,16 @@ GAME_LICENSES = ("LICENSE", "NOTICE", "NOTICE-VNBOT", "LICENSE-APACHE",
                  "game/THREE-LICENSE.txt", "game/LUCIDE-LICENSE.txt")
 EXE = "VNBot-Mo-Trang.exe"
 WINDOWS = "VNBot-Mo-Trang-Windows-x64.zip"
-OFFLINE = "VNBot-Mo-Trang-Reforged-Offline.zip"
+# Ordered release manifest: only modules reachable from the actual game entry
+# get bundled. An unused source file or old ZIP must not switch the chapter.
+RELEASES = (("forest-campaign.mjs", "Rung-Chuong"), ("campaign.mjs", "Reforged"))
+
+
+def offline_name(html):
+    for module, slug in RELEASES:
+        if f'"{module}":' in html:
+            return f"VNBot-Mo-Trang-{slug}-Offline.zip"
+    raise ValueError("Unknown campaign: no release module embedded")
 
 
 def digest(data):
@@ -108,7 +117,9 @@ def build(out, compiler, cache):
         temp = Path(work)
         # Python on Windows otherwise uses the user's ANSI code page for Vietnamese.
         subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "scripts/pack_offline.py"),
-                        str(ROOT), str(temp), "--archive", OFFLINE], check=True)
+                        str(ROOT), str(temp), "--archive", "offline.zip"], check=True)
+        offline = offline_name((temp / "Mo-Trang.html").read_text(encoding="utf-8"))
+        (temp / "offline.zip").rename(temp / offline)
         sdk_files(cache, temp)
         (temp / "game.ico").write_bytes(icon())
         shutil.copyfile(HERE / "smoke.js", temp / "smoke.js")
@@ -146,15 +157,16 @@ def build(out, compiler, cache):
         with ZipFile(temp / WINDOWS, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
             for file in sorted(package.iterdir()):
                 archive.write(file, file.name)
-        for file in (WINDOWS, OFFLINE):
+        for file in (WINDOWS, offline):
             with ZipFile(temp / file) as archive:
                 assert archive.testzip() is None
             shutil.copyfile(temp / file, out / file)
         shutil.copyfile(package / EXE, out / EXE)
         (out / "SHA256SUMS.txt").write_text("".join(
-            digest((out / f).read_bytes()) + "  " + f + "\n" for f in [EXE, WINDOWS, OFFLINE]), encoding="ascii")
+            digest((out / f).read_bytes()) + "  " + f + "\n" for f in [EXE, WINDOWS, offline]), encoding="ascii")
         print("Verified x64 GUI EXE:", len(exe), "bytes; HTML SHA256:", digest((temp / "Mo-Trang.html").read_bytes()))
         print((out / "SHA256SUMS.txt").read_text(encoding="ascii"))
+        return offline
 
 
 if __name__ == "__main__":
@@ -164,4 +176,7 @@ if __name__ == "__main__":
     parser.add_argument("--compiler", default=default if os.name == "nt" else "mcs")
     parser.add_argument("--sdk-package", type=Path, help="Local Microsoft.Web.WebView2 nupkg (same SHA-256 required)")
     args = parser.parse_args()
-    build(args.output, args.compiler, args.sdk_package)
+    filename = build(args.output, args.compiler, args.sdk_package)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("offline=" + filename, file=output)

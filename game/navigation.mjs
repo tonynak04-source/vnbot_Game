@@ -1,3 +1,5 @@
+import {drawForestMap} from './forest-navigation.mjs';
+import {chuongEntrance} from './chuong-world.mjs';
 import {sites,roads,actors,findings} from './region.mjs';
 import {cryptBounds,cryptRooms,cryptRoutes,activeRoute,cryptFindings,surface3,caveVariant,subFighters} from './undercrypt.mjs';
 const {PI}=Math;
@@ -9,6 +11,7 @@ function marker(g,x,y,r,color,shape){
  g.fill();g.stroke()
 }
 export function drawMap(canvas,run,full=false,yaw=0){
+ if(run.realm==='chuong')return drawForestMap(canvas,run,full,yaw);
  const p=run.player,q=run.profile,w=canvas.width,h=canvas.height,g=canvas.getContext('2d'),crypt=run.realm==='crypt';
  if(!g)return;
  const d=crypt?cryptBounds:{minX:-52.5,maxX:52.5,minZ:-11,maxZ:82};
@@ -47,6 +50,7 @@ export function drawMap(canvas,run,full=false,yaw=0){
   }
  }
  if(crypt){
+  if(run.chuong?.available)marker(g,...loc(chuongEntrance.x,chuongEntrance.z),full?7.2:5.3,'#a8efc7','diamond');
   for(const e of subFighters)if(['husk','undertow'].includes(e.id)&&!q.bosses.includes(e.id)&&(e.id!=='undertow'||q.oath))marker(g,...loc(e.x,e.z),full?7:5,e.id==='undertow'?'#f6a5b0':'#f6d595','diamond');
   for(const e of cryptFindings){
    if(e.kind==='verse'&&!q.echoes.includes(e.id))marker(g,...loc(e.x,e.z),4.1,'#d1c3f3','round');
