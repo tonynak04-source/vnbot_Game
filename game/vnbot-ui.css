@@ -1,0 +1,157 @@
+/*
+ * VNBot dark application theme adapted for the in-game interface.
+ * Source: aikingcorp-spec/VNBot@74b4d367, AGPL-3.0-only.
+ * See docs/vnbot-interface.md. No web fonts or remote requests required.
+ */
+:root{
+  --app-font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --app-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  --app-bg:#161616;--app-card:#1f1f1f;--app-ink:#f5f5f5;
+  --app-muted:#f5f5f5a8;--app-subtle:#f5f5f50a;--app-accent:#f5f5f50f;
+  --app-border:#f5f5f51a;--app-primary:#93a460;--app-primary-hover:#a5b577;
+  --app-primary-ink:#10140a;--app-danger:#ff6463;--app-link:#b4c384;
+  --app-radius:12px;--app-panel-radius:16px;--app-lift:0 4px 16px #0005;
+}
+body{font:420 14px/20px var(--app-font);color:var(--app-ink);background:var(--app-bg)}
+button, input, select, textarea{font-family:var(--app-font)}
+button:focus-visible{outline:0;box-shadow:0 0 0 3px #93a46080;border-color:var(--app-primary)}
+button:active{translate:0 1px}
+.kicker,.cinema{font:600 11px/16px var(--app-font);color:var(--app-link);letter-spacing:.13em}
+.kicker i,.divider i{background:var(--app-primary)}
+.seal{border-color:#b4c38480;color:var(--app-link)}
+h1{font:650 clamp(60px,min(8vw,15vh),142px)/1.12 var(--app-font);letter-spacing:-.062em;color:var(--app-ink);background:none}
+.story{font:420 clamp(15px,1.35vw,20px)/1.53 var(--app-font);color:var(--app-ink)}
+.primary,.vnbot-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:32px;padding:4px 10px;border:1px solid transparent;
+  border-radius:var(--app-radius);background:var(--app-primary);color:var(--app-primary-ink);
+  font:550 14px/20px var(--app-font);letter-spacing:0;text-transform:none;
+  box-shadow:none;filter:none;transition:background-color 120ms,color 120ms,box-shadow 120ms;
+}
+.primary{height:48px;min-height:48px;min-width:210px;padding-inline:16px;border-radius:var(--app-panel-radius);font-size:15px}
+.primary:hover,.vnbot-button:hover{background:var(--app-primary-hover);filter:none}
+.primary:focus-visible,.vnbot-button:focus-visible{box-shadow:0 0 0 3px #93a46080;border-color:var(--app-primary)}
+.primary small,kbd,.vnbot-key{
+  font:520 11px/16px var(--app-font);text-transform:none;letter-spacing:.005em;
+  border:0;border-radius:5px;background:#10140a17;color:inherit;padding:2px 6px;
+}
+.primary b{font:550 19px/20px var(--app-font);margin-inline-start:3px}
+.choice button,.tip-link,.links button,.vnbot-button.secondary{
+  font:500 14px/20px var(--app-font);min-height:32px;padding:4px 10px;color:var(--app-ink);
+  border:1px solid var(--app-border);border-radius:var(--app-radius);background:var(--app-subtle);
+}
+.choice button:hover,.tip-link:hover,.links button:hover,.vnbot-button.secondary:hover{background:var(--app-accent);color:var(--app-ink)}
+.choice button[aria-pressed=true]{color:var(--app-link);background:#93a46029;border-color:#93a46061}
+.choice button::before,.tip-link::before{display:none}
+.choice b{color:var(--app-muted)}
+#system button{height:36px;width:36px;color:var(--app-muted);background:#1f1f1fe8;border:1px solid var(--app-border);font-size:17px;border-radius:var(--app-radius);backdrop-filter:blur(10px)}
+#system button:hover{color:var(--app-ink);background:#303030}
+#vitals,.vnbot-panel,#crossing,#warning{
+  color:var(--app-ink);background:#1f1f1fe8;border:1px solid var(--app-border);border-radius:var(--app-panel-radius);
+  box-shadow:var(--app-lift);backdrop-filter:blur(10px);text-shadow:none;
+}
+#vitals{padding:10px 12px;gap:10px}
+.charm{width:34px;height:34px;background:#93a46029;color:var(--app-link);border:0;border-radius:10px;box-shadow:none}
+.charm span{font:23px/1 var(--app-font)}
+.line,.line b,.status{font:550 12px/16px var(--app-font);letter-spacing:0;color:var(--app-ink)}
+.status{font-weight:420;color:var(--app-muted)}
+.bar,#boss .bar.enemy{border:0;border-radius:99px;overflow:hidden;background:#161616db;box-shadow:none;height:8px}
+.bar i{border-radius:inherit;inset:0}
+#hp,#bossHp{background:#e97678}
+#energy{background:var(--app-primary)}
+#bleed,#bossGhost{background:#ffc49a87}
+.bar.thin{height:5px}
+#boss .posture{height:3px}
+#poise{background:#e2c98a}
+#enemyName{font:600 clamp(15px,1.4vw,22px)/1.25 var(--app-font);letter-spacing:0}
+#enemyName em{font:11px/1 var(--app-font);color:var(--app-link)}
+#crossing{padding:9px 16px}
+#crossing h2{font:600 17px/24px var(--app-font);letter-spacing:0}
+#guide,#gifts{font:500 13px/18px var(--app-font);color:var(--app-muted)}
+#keys,#keys i,#stats,#inspect small{font-family:var(--app-font)}
+#keys,#stats{color:var(--app-link)}
+#notice{font:600 clamp(15px,1.48vw,22px)/1.33 var(--app-font);color:var(--app-ink)}
+#warning{color:var(--app-ink);min-width:165px;padding:7px 13px;border-color:#93a46055}
+#warning b{font:620 16px/22px var(--app-font)}
+#warning span{font:550 12px/16px var(--app-font);letter-spacing:0;color:var(--app-link)}
+#warning.red{border-color:#ff64636e} #warning.red span{color:#ff9695}
+#warning.cue span{color:var(--app-ink);filter:none}
+.center,#help{background:#000000b2}
+.dialog{
+  width:min(100%,530px);max-width:100%;padding:clamp(17px,3vw,32px);text-align:left;
+  color:var(--app-ink);background:var(--app-card);border:1px solid var(--app-border);
+  border-radius:var(--app-panel-radius);text-shadow:none;box-shadow:0 18px 100px #0007;
+}
+.dialog .kicker{justify-content:start}
+.dialog h2,#help .dialog h2{font:640 clamp(22px,3.4vw,32px)/1.23 var(--app-font);letter-spacing:-.02em;margin:10px 0}
+.dialog p{font:420 14px/20px var(--app-font);color:var(--app-muted)}
+.dialog .primary{margin:16px 0 0}
+.dialog .links{justify-content:start;gap:8px}
+#stop .primary{letter-spacing:0}
+[data-state=loss] #verdict{color:#ff9695}
+dl{font:420 13px/18px var(--app-font)}
+dt{color:var(--app-link)}
+#inspect p{font:600 22px/28px var(--app-font)}
+#joystick div{background:#93a46050;border-color:#93a460b0}
+.touch #joystick,#actions button{background:#1f1f1fbe;border-color:#f5f5f53b;color:var(--app-ink);font-family:var(--app-font)}
+#actions button:nth-child(1),#actions button:active{background:var(--app-primary);border-color:var(--app-primary);color:var(--app-primary-ink)}
+@media(pointer:coarse){
+  #system button,.choice button,.tip-link,.links button,.vnbot-button{min-height:44px}
+  #system button{width:44px}
+}
+@media(orientation:portrait){
+  #vitals{padding:7px 8px;gap:7px} .charm{width:29px;height:29px}
+  .choice{gap:7px}.choice button{font-size:12px}
+  [data-state=menu] h1{font-size:min(15vw,9.7vh);margin-block-start:.7vh}
+}
+@media(max-height:565px) and (orientation:landscape){
+  .primary{height:40px;min-height:40px}.choice button,.tip-link,.links button{min-height:28px;font-size:12px}
+  #vitals{padding:6px 8px}.dialog{padding:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  button,.bar i{transition:none!important} button:active{translate:none}
+}
+
+/* Đầm Vọng expedition layer: compact cards sit outside the combat lane. */
+#mission,.expedition-panel{
+  color:var(--app-ink);background:#1f1f1feb;border:1px solid var(--app-border);
+  border-radius:var(--app-panel-radius);box-shadow:var(--app-lift);
+  backdrop-filter:blur(12px);text-shadow:none;
+}
+#mission :where(h2,h3,strong){font-family:var(--app-font);font-weight:600;letter-spacing:0}
+#mission :where(small,.muted,.eyebrow){color:var(--app-muted);font:500 12px/16px var(--app-font)}
+#mission :where(p,li){font:420 13px/18px var(--app-font)}
+#mission :where([data-complete="true"],.complete){color:var(--app-link)}
+#minimap{border:1px solid var(--app-border);border-radius:var(--app-panel-radius);box-shadow:var(--app-lift)}
+#regionBanner{text-shadow:0 2px 8px #000d;color:var(--app-ink)}
+#regionBanner :where(h2,strong){font-family:var(--app-font);letter-spacing:-.018em}
+#regionBanner :where(p,small){font-family:var(--app-font);color:#e0e6ce}
+#interactPrompt,#dialogueNext,#continue,#cinematicSkip,#mapClose{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:32px;
+  padding:4px 10px;border-radius:var(--app-radius);background:var(--app-primary);
+  color:var(--app-primary-ink);border:1px solid transparent;font:550 14px/20px var(--app-font);
+  text-transform:none;letter-spacing:0;box-shadow:var(--app-lift);
+}
+#interactPrompt:hover,#dialogueNext:hover,#continue:hover,#cinematicSkip:hover,#mapClose:hover{background:var(--app-primary-hover)}
+#cinematicSkip,#mapClose{background:var(--app-card);color:var(--app-ink);border-color:var(--app-border)}
+#cinematicSkip:hover,#mapClose:hover{background:#303030}
+#targetDot{filter:drop-shadow(0 0 4px #0007)}
+#journeyMap .dialog,#dialogue .dialog{background:var(--app-card);color:var(--app-ink);border-radius:var(--app-panel-radius)}
+#journeyMap .dialog{width:min(100%,790px)}
+#journeyMap #mapCanvas{
+  max-inline-size:100%;border-radius:var(--app-radius);box-shadow:0 0 0 1px var(--app-border);
+}
+#speaker{font:600 17px/24px var(--app-font);color:var(--app-ink)}
+#dialogueLine{font:420 15px/22px var(--app-font);color:var(--app-muted)}
+#dialogueNext{margin-block-start:8px}
+#cinematic{font-family:var(--app-font)}
+#cinematic :where(h2,strong){font-family:var(--app-font);letter-spacing:-.02em}
+@media(pointer:coarse){
+  #interactPrompt,#dialogueNext,#continue,#cinematicSkip,#mapClose{min-height:44px}
+}
+
+/* Film captions must reflow, not inherit the 20 px application body baseline. */
+#regionBanner h2{font:640 clamp(22px,3vw,40px)/1.17 var(--app-font);letter-spacing:-.02em}
+#cinematic header{display:grid;row-gap:6px;justify-items:center}
+#cinematic #sceneTitle{font:650 clamp(21px,3.4vw,47px)/1.15 var(--app-font);letter-spacing:-.029em;margin:0}
+#cinematic #sceneLine{font:420 clamp(13px,1.4vw,19px)/1.4 var(--app-font);margin:0;max-width:59ch}

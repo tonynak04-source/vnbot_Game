@@ -130,3 +130,54 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 2vw;text-align:le
 
 #stop .primary{letter-spacing:.09em}
 @media(max-width:365px){.touch #crossing #gifts{font-size:10px;gap:8px}.touch #vitals .status{font-size:9px}.data{width:43vw}.touch #boss{bottom:28%}}
+/* Spatial layout for the larger expedition. The separate skin owns colors/type. */
+#menuLinks{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:13px}
+#menuLinks .tip-link{margin:0}
+#mission{position:absolute;top:calc(max(12px,3vh) + 55px);right:max(14px,3vw);width:clamp(190px,20vw,276px);padding:9px 12px;z-index:2}
+.mission-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.mission-head button{border:1px solid #e8e8e83d;border-radius:7px;width:29px;height:30px;}
+#missionText{display:block;line-height:1.25}
+#seals{display:flex;gap:10px;margin-top:6px;font-size:11px;white-space:nowrap}
+#minimap{inset:auto max(14px,3vw) auto auto;top:calc(max(12px,3vh) + 158px);width:clamp(145px,16vw,228px);height:auto;aspect-ratio:299/212;z-index:2;cursor:pointer}
+#regionBanner{position:absolute;z-index:2;top:9%;left:50%;text-align:center;transform:translateX(-50%);padding:10px 16px;width:max-content;max-width:74vw;pointer-events:none}
+#regionBanner h2{font:650 clamp(22px,3vw,44px) Georgia}
+#regionBanner small{font-weight:500;letter-spacing:.19em}
+#interactPrompt{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:max-content;max-width:87vw;padding-inline:12px}
+#interactPrompt kbd{font-weight:700}
+#targetDot{position:absolute;transform:translate(-50%,-50%);color:#f9edb6;pointer-events:none;font-size:27px}
+#newJourney:not([hidden]),#journeyMap:not([hidden]),#dialogue:not([hidden]){display:flex;z-index:6}
+#journeyMap .map-header{display:flex;justify-content:space-between;gap:20px;align-items:center}
+#journeyMap #mapCanvas{position:relative;display:block;width:min(100%,640px);height:auto;max-height:57vh;margin:5px auto}
+#journeyMap .dialog{margin:auto}
+#sideQuests{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0;text-align:left}
+#journeyMap .map-legend{font-size:11px;opacity:.8}
+#dialogue{align-items:flex-end;padding-bottom:7vh;background:#01081055}
+#dialogue .dialog{margin:auto auto 0}
+#dialogueLine{min-height:42px}
+#cinematic:not([hidden]){display:block;z-index:9;pointer-events:none}
+#cinematic::before,#cinematic::after{content:"";position:absolute;left:0;width:100%;height:10vh;background:#05080a}
+#cinematic::before{top:0}#cinematic::after{bottom:0}
+#cinematic header{position:absolute;z-index:1;bottom:11vh;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 2px 8px #000,0 0 15px #000;width:min(96%,790px);padding:10px 5vw;background:linear-gradient(90deg,transparent,#0408118a 23%,#0408118a 77%,transparent)}
+#cinematic h2{font-size:clamp(20px,3.8vw,50px)}
+#cinematic p{font-size:clamp(12px,1.45vw,20px);line-height:1.4}
+#cinematic .kicker{justify-content:center}
+#cinematicSkip{pointer-events:auto;position:absolute;right:4vw;z-index:2;top:2vh}
+@media (orientation:portrait){
+ #menuLinks{position:absolute;bottom:2.6vh;left:0;right:0;justify-content:center;gap:7px}
+ #menuLinks .tip-link{position:static;transform:none}
+ #mission{top:24.5%;right:3vw;width:min(43vw,185px);padding:7px 8px}
+ #mission .mission-head small{font-size:10px}#missionText{font-size:11px}
+ #minimap{top:39.5%;right:3vw;width:min(34vw,147px)}
+ #regionBanner{top:14%;padding:4px}
+ #interactPrompt{bottom:27%;left:50%;max-width:69vw;white-space:normal}
+ #sideQuests{grid-template-columns:1fr;gap:4px}
+ #cinematic::before,#cinematic::after{height:8vh}#cinematic header{bottom:10%}
+ #warning{top:14%;z-index:3}
+}
+@media(max-height:565px) and (orientation:landscape){
+ #mission{top:12.5%;right:2%;padding:5px 8px;width:18.8%}#missionText{font-size:11px}
+ #minimap{top:36%;width:max(105px,11.8vw);right:2%}
+ #seals{font-size:10px;gap:4px}
+ #regionBanner{top:2%;padding:2px}
+ #interactPrompt{bottom:15%}#sideQuests{margin:4px}
+}

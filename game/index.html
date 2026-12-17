@@ -7,21 +7,22 @@
 <title>Mộ Trăng · VNBot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23132125'/%3E%3Cpath d='M20 3Q21 18 37 20Q21 21 20 37Q19 21 3 20Q19 19 20 3Z' fill='%23f3d195'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./vnbot-ui.css">
 </head>
 <body data-state="menu">
 <main id="viewport">
  <canvas id="sky"></canvas><div id="world"></div><canvas id="fx"></canvas><div id="shade"></div>
  <section id="intro" class="screen">
   <div class="copy">
-   <div class="kicker"><span class="seal">✧</span> VNBOT <i></i> MỘT KHÚC DẠ HÀNH</div>
+   <div class="kicker"><span class="seal">✧</span> VNBOT <i></i> CHƯƠNG I · ĐẦM VỌNG</div>
    <h1>Mộ Trăng</h1>
    <div class="divider"><i></i>✦<i></i></div>
-   <p class="story">Đêm nay trăng không mọc.<br>Đưa Chưng qua cầu, đánh thức Sen.</p>
+   <p class="story">Đêm nay trăng không mọc.<br>Đưa Chưng đi tìm hai ấn, đánh thức Sen.</p>
    <div id="difficulty" class="choice"><button id="normal" aria-pressed="true">Trăng non</button><b>/</b><button id="hard" aria-pressed="false">Trăng máu</button></div>
    <button id="start" class="primary"><span>Vào trận</span><small>ENTER</small><b>⟶</b></button>
-   <button class="tip-link" id="showHelp">Cách chơi</button>
+   <div id="menuLinks"><button id="continue" hidden>Tiếp tục hành trình</button><button class="tip-link" id="showHelp">Cách chơi</button></div>
   </div>
-  <span class="cinema">ĐẦM SEN &nbsp; / &nbsp; CANH BA</span>
+  <span class="cinema">ĐẦM VỌNG &nbsp; / &nbsp; CANH BA</span>
  </section>
  <section id="hud">
   <div id="vitals">
@@ -32,7 +33,16 @@
     <div class="line status"><span id="flasks">2 bình ngọc</span><span id="boon"></span></div>
    </div>
   </div>
-  <div id="crossing">
+  <aside id="mission" class="vnbot-panel" hidden>
+   <div class="mission-head"><small>HÀNH TRÌNH</small><button id="openMap" title="Bản đồ (Tab)" aria-label="Bản đồ">↗</button></div>
+   <strong id="missionText"></strong>
+   <div id="seals"><span id="sealNon" data-complete="false">◇ Ấn Lá</span><span id="sealRan" data-complete="false">◇ Ấn Gương</span></div>
+  </aside>
+  <canvas id="minimap" width="299" height="212" aria-label="Bản đồ thu nhỏ"></canvas>
+  <div id="regionBanner" hidden><small>ĐẦM VỌNG</small><h2></h2></div>
+  <div id="targetDot" hidden aria-hidden="true">◇</div>
+  <button id="interactPrompt" hidden><kbd>E</kbd><span></span></button>
+  <div id="crossing" hidden>
    <h2>Cầu Hồi Nguyệt</h2><p id="guide">Đi tới để chọn ấn</p>
    <div id="gifts"><span>← Ấn Lá · Thêm 1 bình</span><span>Ấn Lửa · Phản mạnh →</span></div>
   </div>
@@ -43,7 +53,7 @@
   </div>
   <div id="warning" hidden><b></b><span></span></div>
   <div id="notice" role="status"></div>
-  <div id="keys"><span>WASD <i>Di chuyển</i></span><span>J <i>Chém</i></span><span>K <i>Phản</i></span><span>L <i>Bổ</i></span><span>Space <i>Né</i></span><span>R <i>Uống</i></span></div>
+  <div id="keys"><span>WASD <i>Di chuyển</i></span><span>J <i>Chém</i></span><span>K <i>Phản</i></span><span>L <i>Bổ</i></span><span>Space <i>Né</i></span><span>R <i>Uống</i></span><span>E <i>Tương tác</i></span><span>Tab <i>Bản đồ</i></span></div>
   <div id="touch">
    <div id="joystick"><div></div></div>
    <div id="actions">
@@ -64,9 +74,12 @@
   <div class="dialog">
    <div class="kicker">VNBOT &nbsp; / &nbsp; MỘ TRĂNG</div>
    <h2>Đọc đòn của Sen</h2>
-   <p>Chưng tự hướng kiếm về Sen. Đi ngang để thoát vùng sáng, hoặc đợi ánh chớp rồi né xuyên qua đòn.</p>
+   <p>Qua Bến Đèn, tìm hai ấn để mở lăng. Trong trận, đi ngang khỏi vùng sáng hoặc đợi ánh chớp rồi né xuyên qua đòn.</p>
    <dl>
     <dt>WASD · ↑↓←→</dt><dd>Di chuyển, lượn quanh Sen.</dd>
+    <dt>E · Tương tác</dt><dd>Nói chuyện, nhặt, mở cửa hoặc nghỉ.</dd>
+    <dt>Tab · Bản đồ</dt><dd>Xem đường, ấn còn thiếu và nhiệm vụ phụ.</dd>
+    <dt>Q · Khóa mục tiêu</dt><dd>Bám địch; Z/X xoay góc nhìn khi không khóa.</dd>
     <dt>J · Chém</dt><dd>Giữ để nối ba nhát. Thả để hồi sức.</dd>
     <dt>K · Phản</dt><dd>Nhấn khi đòn vàng lóe trắng. Không giữ.</dd>
     <dt>Space · Né</dt><dd>Lăn theo hướng di chuyển. Đòn đỏ không phản được.</dd>
@@ -75,6 +88,27 @@
    </dl>
    <button class="primary" id="closeHelp">Đã hiểu</button>
   </div>
+ </section>
+ <section id="newJourney" class="screen center" hidden aria-label="Bắt đầu hành trình mới">
+  <div class="dialog"><div class="kicker">ĐẦM VỌNG</div><h2>Bắt đầu lại?</h2>
+   <p>Hành trình cũ sẽ được thay thế. Các ấn và nhiệm vụ đã làm sẽ không còn ở lượt mới.</p>
+   <div class="links"><button class="vnbot-button secondary" id="keepJourney">Giữ hành trình</button><button class="vnbot-button" id="confirmJourney">Bắt đầu lại</button></div>
+  </div>
+ </section>
+ <section id="journeyMap" class="screen center" hidden aria-label="Bản đồ Đầm Vọng">
+  <div class="dialog">
+   <header class="map-header"><div><div class="kicker">HÀNH TRÌNH</div><h2>Đầm Vọng</h2></div><button class="vnbot-button secondary" id="mapClose">Đóng</button></header>
+   <canvas id="mapCanvas" width="640" height="440" aria-label="Đường đi và nhiệm vụ"></canvas>
+   <div id="sideQuests"><p id="questLantern"></p><p id="questJar"></p></div>
+   <p class="map-legend">♦ Ấn chính · ○ Nhiệm vụ phụ · ✦ Đèn nghỉ · ▲ Vị trí Chưng</p>
+  </div>
+ </section>
+ <section id="dialogue" class="screen center" hidden aria-label="Đối thoại">
+  <div class="dialog"><div class="kicker">ĐẦM VỌNG</div><h2 id="speaker"></h2><p id="dialogueLine"></p><button id="dialogueNext">Tiếp</button></div>
+ </section>
+ <section id="cinematic" class="screen" hidden aria-label="Mở màn trận đấu với Sen">
+  <button id="cinematicSkip">Bỏ qua cảnh · Enter</button>
+  <header><div class="kicker">ĐIỆN HOA · ĐẦM VỌNG</div><h2 id="sceneTitle"></h2><p id="sceneLine"></p></header>
  </section>
  <div id="system">
   <button id="audio" aria-label="Bật tắt âm thanh" title="Âm thanh (M)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wave" d="M15 8q4 4 0 8M18 5q7 7 0 14"/><path class="mute" d="M15 9l6 6M15 15l6-6"/></svg></button>

@@ -48,6 +48,13 @@ export class Sound{
    case 'heal':case 'bless':this.bell(497);this.tone(740,744,.62,.18,.14);break;
    case 'enter':case 'phase':this.drum(1.45);this.bell(e.kind==='phase'?110:164,.44);break;
    case 'loss':this.bell(73,.49);this.tone(110,41,2,.38);break;
+   case 'collect':this.bell(566,.25);break;
+   case 'seal':this.bell(266,.35);this.tone(587,588,1.42,.21,.29,'sine',.04);break;
+   case 'deflect':this.sweep(5650,.18,.54);this.tone(521,161,.239,.28,0,'triangle');break;
+   case 'gate':this.drum(1.95);this.tone(54,32,1.68,.29,0,'triangle',.32);this.sweep(510,.97,.29);break;
+   case 'cinematic':this.bell(110,.35);this.tone(55,52,2.0,.36,0,'triangle',.21);break;
+   case 'shortcut':case 'rest':case 'restore':
+    [294,392,587].forEach((f,j)=>this.tone(f,f,1.1,.233,j*.16,'triangle',.043));break;
    case 'win':[220,330,440,494,660,880].forEach((f,j)=>this.tone(f,f,2.75,.27,j*.162,'sine',.03));break;
   }
  }

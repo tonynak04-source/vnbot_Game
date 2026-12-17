@@ -8,8 +8,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ARG = ArgumentParser()
 ARG.add_argument("repo", type=Path)
 ARG.add_argument("output", type=Path)
+ARG.add_argument("--archive", default="VNBot-Mo-Trang-Dam-Vong-Offline.zip")
 args = ARG.parse_args()
 repo, out = args.repo.resolve(), args.output.resolve()
+archive = out / args.archive
+if archive.parent != out or archive.suffix != ".zip":
+    ARG.error("--archive must be a ZIP filename")
 game = repo / "game"
 html = (game / "index.html").read_text()
 link_re = re.compile(r'<link\b(?=[^>]*\brel=["\']stylesheet["\'])[^>]*\bhref=["\'](?:\./)?([^"\'<>]+)["\'][^>]*>', re.I)
@@ -57,11 +61,11 @@ out.mkdir(exist_ok=True, parents=True)
 page=out/"Mo-Trang.html"
 page.write_text(html)
 readme = "Giải nén rồi mở Mo-Trang.html bằng Chrome hoặc Edge. Không cần mạng hay đăng nhập.\nXem phím điều khiển trên màn hình mở đầu.\n"
-with ZipFile(out/"VNBot-Mo-Trang-Offline.zip", "w", ZIP_DEFLATED, compresslevel=9) as z:
+with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
     z.write(page,page.name)
     z.writestr("MO-GAME.txt",readme)
     for p in ("LICENSE","NOTICE","NOTICE-VNBOT","LICENSE-APACHE","game/THREE-LICENSE.txt"):
         if (repo / p).is_file():
             z.write(repo/p,Path(p).name)
 print(page)
-print(out/"VNBot-Mo-Trang-Offline.zip")
+print(archive)

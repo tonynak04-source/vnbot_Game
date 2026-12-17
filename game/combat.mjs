@@ -15,9 +15,16 @@ export const MOVES = {
  bloom:{name:'Táng hoa',shape:'spot',reach:2.82,wind:1.42,power:29,rest:1.34,red:true},
  crash:{name:'Trăng vỡ',shape:'circle',reach:5.42,wind:1.22,power:30,rest:1.46,red:true},
  echo:{name:'Song liềm',shape:'arc',reach:4.65,span:2.51,wind:.92,power:19,rest:.24},
- return:{name:'Hồi đao',shape:'arc',reach:4.75,span:2.73,wind:.72,power:22,rest:1.23}
+ return:{name:'Hồi đao',shape:'arc',reach:4.75,span:1.89,wind:.67,power:23,rest:.28,follow:'aftershock'},
+ aftershock:{name:'Hoa tàn',shape:'spot',reach:2.65,wind:.87,power:31,rest:1.87,red:true},
+ blackmoon:{name:'Nguyệt thực',shape:'ring',reach:7.3,inner:2.53,wind:1.17,power:36,rest:1.80,red:true},
+ wild:{name:'Móng gió',shape:'arc',reach:3.09,span:1.38,wind:.76,power:11,rest:.95},
+ knock:{name:'Tán nón',shape:'arc',reach:3.69,span:1.52,wind:.85,power:20,rest:1.20},
+ fan:{name:'Nhát Quạt',shape:'circle',reach:3.72,wind:1.22,power:26,rest:1.5,red:true},
+ scarf:{name:'Khăn quất',shape:'arc',reach:3.75,span:1.72,wind:.77,power:20,rest:1.01},
+ river:{name:'Rẽ nước',shape:'lane',reach:8.35,half:1.37,wind:1.15,power:27,rest:1.31,red:true}
 };
-const patterns=[['crescent','lance','bloom','crescent','crash'],['echo','bloom','lance','crash','echo','lance','bloom']];
+const patterns=[['crescent','lance','bloom','crescent','crash'],['echo','blackmoon','lance','crash','echo','lance','blackmoon']];
 const SLASH=[
  {land:.172,end:.44,power:15,cost:13,break:12,reach:3.18,lunge:.72},
  {land:.157,end:.43,power:16,cost:14,break:14,reach:3.28,lunge:.58},
@@ -46,7 +53,7 @@ export class Run {
    const f=x*Math.sin(c.dir)+z*Math.cos(c.dir),side=x*Math.cos(c.dir)-z*Math.sin(c.dir);
    return f>=-.62&&f<=m.reach&&Math.abs(side)<=m.half;
   }
-  return d<=m.reach&&(m.shape!=='arc'||Math.abs(turn(c.dir,Math.atan2(x,z)))<=m.span);
+  return d<=m.reach&&(m.shape!=='ring'||d>=m.inner)&&(m.shape!=='arc'||Math.abs(turn(c.dir,Math.atan2(x,z)))<=m.span);
  }
  restart(fromPath=false){return new Run(this.hard,fromPath?'':this.blessing)}
  command(command){
@@ -156,7 +163,7 @@ export class Run {
   if(b.action==='phase'){if(b.clock<b.duration)return;this.cast('crash');return}
   if(b.action==='recover'||b.action==='stun'){
    if(b.clock<b.duration)return;
-   if(b.move==='echo'&&b.action==='recover'&&b.duration<.4){this.cast('return');return}
+   if(b.action==='recover'&&b.duration<.4&&(b.move==='echo'||MOVES[b.move]?.follow)){this.cast(b.move==='echo'?'return':MOVES[b.move].follow);return}
    b.action='idle';b.clock=0;b.duration=b.phase===1?.54:.35;b.slide=0;
   }
   if(b.action!=='idle')return;
@@ -168,10 +175,8 @@ export class Run {
    if(b.clock>2.3&&this.gap>4.5){this.cast(this.gap>7?'bloom':'lance');b.seq++}
   }else if(b.clock>=b.duration){b.seq++;this.cast(next)}
  }
- update(dt,dx=0,dz=0){
-  if(this.outcome)return;
-  this.time+=dt;
-  if(this.frost>0){this.frost=Math.max(0,this.frost-dt);return}
+ displace(p,dx,dz){p.x+=dx;p.z+=dz}
+ stepPlayer(dt,dx,dz){
   const p=this.player,b=this.boss;
   const length=Math.hypot(dx,dz);if(length>1){dx/=length;dz/=length}
   p.clock+=dt;
@@ -183,23 +188,31 @@ export class Run {
   p.go=Math.min(1,length)*(p.action==='idle'?1:p.action==='heal'?.29:p.action==='parry'?.30:0);
   if(p.go){
    const speed=(this.mode==='path'?5.9:4.94)*p.go;
-   p.x+=dx*speed*dt;p.z+=dz*speed*dt;p.walk+=speed*dt;
-   if(this.mode==='path')p.dir+=turn(p.dir,Math.atan2(dx,dz))*clamp(dt*17);
+   this.displace(p,dx*speed*dt,dz*speed*dt);p.walk+=speed*dt;
+   if(this.mode==='path'||this.mode==='world')p.dir+=turn(p.dir,Math.atan2(dx,dz))*clamp(dt*17);
   }
   if(this.mode==='battle'&&!busy)p.dir=angle(p,b);
   if(p.action==='dodge'){
    const t=clamp(p.clock/.42),t0=clamp((p.clock-dt)/.42);
-   move(p,p.slide,3.25*((1-t0)**2-(1-t)**2));
+   const push=3.25*((1-t0)**2-(1-t)**2);this.displace(p,Math.sin(p.slide)*push,Math.cos(p.slide)*push);
   }
-  if(p.action==='hurt')move(p,p.kick,dt*5.9*(1-p.clock/p.duration));
+  if(p.action==='hurt'){const push=dt*5.9*(1-p.clock/p.duration);this.displace(p,Math.sin(p.kick)*push,Math.cos(p.kick)*push)}
   if(p.action==='heal'&&!p.done&&p.clock>=.49){
    p.done=true;const amount=Math.min(100-p.hp,45);p.hp+=amount;this.stats.heals++;this.emit('heal',p,{amount});
   }
   if(busy){
    const a=p.attack;
-   if(p.clock<=a.land&&this.gap>1.75)move(p,p.dir,a.lunge*dt/a.land);
+   if(p.clock<=a.land&&this.gap>1.75){const push=a.lunge*dt/a.land;this.displace(p,Math.sin(p.dir)*push,Math.cos(p.dir)*push)}
    if(!p.done&&p.clock>=a.land){p.done=true;this.strike();if(this.outcome)return}
   }
+ }
+ update(dt,dx=0,dz=0){
+  if(this.outcome)return;
+  this.time+=dt;
+  if(this.frost>0){this.frost=Math.max(0,this.frost-dt);return}
+  const p=this.player,b=this.boss;
+  this.stepPlayer(dt,dx,dz);
+  if(this.outcome)return;
   if(this.mode==='path'){
    p.x=clamp(p.x,-2.19,2.19);p.z=Math.min(20,p.z);
    // Blessing is chosen by the side of the bridge actually crossed.

@@ -1,5 +1,5 @@
 // Compact z-buffer fallback for computers without a usable WebGL context.
-// Perspective-correct depth, two lights, fog and a depth-tested translucent overlays.
+// Perspective-correct depth, two lights, fog and depth-tested translucent overlays.
 import * as T from './three.mjs';
 const v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),aux=new T.Vector3();
 const sun=new T.Vector3(-.70,.72,.42).normalize(),edge=new T.Vector3(.21,.42,-.9).normalize();
@@ -50,31 +50,47 @@ export class Canvas3D{
     f[7]=tone(nr,ng,nb,z);f[8]=mat.opacity??1;f[9]=1/s[A+2];f[10]=1/s[B+2];f[11]=1/s[D+2];
    }
   }
-  const p=new T.Vector3(),col=new T.Color(),fm=new T.Matrix4();
+  const p=new T.Vector3(), q=new T.Vector3(), col=new T.Color(),fm=new T.Matrix4();
+  const hf=Math.tan(camera.fov*Math.PI/360),wf=hf*camera.aspect;
   scene.traverseVisible(obj=>{
    if(!obj.isMesh||obj.material?.type==='ShaderMaterial'||obj.material?.map)return;
-   if(obj.isInstancedMesh){for(let i=0;i<obj.count;i++){obj.getMatrixAt(i,mx);fm.multiplyMatrices(obj.matrixWorld,mx);p.setFromMatrixPosition(fm);const d=p.distanceTo(cp);if(d>far&&obj.material.opacity>0.9&&p.y>-1.5)continue;if(obj.instanceColor)obj.getColorAt(i,col);add(obj,fm,obj.instanceColor?col:null,d,true);}}
+   if(obj.isInstancedMesh){for(let i=0;i<obj.count;i++){obj.getMatrixAt(i,mx);fm.multiplyMatrices(obj.matrixWorld,mx);p.setFromMatrixPosition(fm);const d=p.distanceTo(cp);if(d>far&&obj.material.opacity>0.9&&p.y>-1.5)continue;
+   q.copy(p).applyMatrix4(camera.matrixWorldInverse);
+   const M=fm.elements, r=Math.max(Math.hypot(M[0],M[1],M[2]),Math.hypot(M[4],M[5],M[6]),Math.hypot(M[8],M[9],M[10]))*1.23;
+   if((d<1.4&&q.z>-.4)||q.z>r||Math.abs(q.x)>r-q.z*wf||Math.abs(q.y)>r-q.z*hf)continue;if(obj.instanceColor)obj.getColorAt(i,col);add(obj,fm,obj.instanceColor?col:null,d,true);}}
    else{p.setFromMatrixPosition(obj.matrixWorld);add(obj,obj.matrixWorld,null,p.distanceTo(cp),obj.geometry.type!=='BufferGeometry');}
   });
   const pixels=this.pixels,Z=this.zbuf;pixels.fill(0);Z.fill(0);
   // Intersect the camera rays with the painted stone plane. The level
   // camera never rolls; the resulting depth is constant along a scanline.
-  const floor=scene.userData.floor;
-  if(floor){
+  const maps=[];
+  const area=scene.userData.regionFloor,floor=scene.userData.floor;
+  if(area)maps.push({...area,y:-.047});
+  if(floor)maps.push({pixels:floor,w:1536,h:2304,minX:-12,maxX:12,minZ:-12,maxZ:24,y:0});
+  if(maps.length){
    const me=camera.matrixWorld.elements,pr=camera.projectionMatrix.elements;
    const dx=me[0]*2/(W*pr[0]),dz=me[2]*2/(W*pr[0]);
    const left=(1/W-1)/pr[0];
+   const baseX=me[0]*left-me[8],baseZ=me[2]*left-me[10];
+   const sky=this.skyFog??=0xff4e5c44;
    for(let y=0;y<H;y++){
     const yv=(1-(y+.5)*2/H)/pr[5],dy=me[5]*yv-me[9];
     if(dy>=-.001)continue;
-    const d=-cp.y/dy,iz=1/d;
-    let u=768+64*(cp.x+d*(me[0]*left+me[4]*yv-me[8]));
-    let v=768+64*(cp.z+d*(me[2]*left+me[6]*yv-me[10]));
-    const ux=64*dx*d,vx=64*dz*d;
-    for(let x=0,k=y*W;x<W;x++,k++,u+=ux,v+=vx){
-      if(u<0||u>=1536||v<0||v>=2304)continue;
-      const color=floor[(v|0)*1536+(u|0)];
-      if(color>>>24>127){pixels[k]=color;Z[k]=iz}
+    const xx=baseX+me[4]*yv,zz=baseZ+me[6]*yv;
+    for(const plane of maps){
+     const {pixels:tex,w,h,minX,maxX,minZ,maxZ,y:baseY}=plane;
+     const d=(baseY-cp.y)/dy,iz=1/d;if(d<.07||d>95||(plane.y===0&&d>67))continue;
+     const sx=w/(maxX-minX),sz=h/(maxZ-minZ);
+     let u=sx*(cp.x-minX+d*xx),v=sz*(cp.z-minZ+d*zz);
+     const ux=sx*dx*d,vx=sz*dz*d;
+     const fog=(plane.y<0?Math.min(.66,Math.max(0,(d-12)/83)):Math.min(.45,Math.max(0,(d-22)/100)));
+     const left=1-fog,rr=(sky&255)*fog,gg=((sky>>8)&255)*fog,bb=((sky>>16)&255)*fog;
+     for(let x=0,k=y*W;x<W;x++,k++,u+=ux,v+=vx){
+      if(u<0||u>=w||v<0||v>=h)continue;
+      const c=tex[(v|0)*w+(u|0)],alpha=c>>>24;if(alpha<4||plane.y===0&&alpha<128)continue;
+      pixels[k]=fog?(alpha<<24)|((c&255)*left+rr)|((((c>>8)&255)*left+gg)|0)<<8|((((c>>16)&255)*left+bb)|0)<<16:c;
+      Z[k]=iz;
+     }
     }
    }
   }

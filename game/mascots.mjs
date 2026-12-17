@@ -151,3 +151,99 @@ export function castActors(scene){
  }
  return {hero,queen,chung,sen,sword,staff,thread,wings,halo,deep,rose};
 }
+const ball=new T.SphereGeometry(1,16,10), bent=new T.CylinderGeometry(.5,.5,1,10);
+const knee=std(0x72584a,.54), cobalt=std(0x4d5a80,.53,.12), scarfA=std(0x1c2745,.95), scarfB=std(0xbbc3df,.85);
+const robe=std(0xf1e6cf,.67), lead=std(0x596643,.67), darkEye=basic(0x0a1222);
+robe.side=T.DoubleSide;cobalt.side=T.DoubleSide;
+const aodaiRound=petal(p=>{p.m(128,66);p.c(174,66,200,124,202,166);p.c(204,202,178,208,128,208);p.c(78,208,52,202,54,166);p.c(56,124,82,66,128,66);p.z();});
+const ranRound=petal(p=>{p.m(54,190);p.c(46,116,80,70,128,70);p.c(176,70,210,116,202,190);p.c(200,208,56,208,54,190);p.z()});
+const aoBody=loft(aodaiRound,1.04,.455),ranBody=loft(ranRound,1.04,.491);
+const threadTone=new T.Color();
+function gingham(){
+ const geo=new T.BufferGeometry(),position=[],colors=[];
+ const shell=new T.Mesh(ranBody,new T.MeshBasicMaterial({side:T.DoubleSide}));
+ const ray=new T.Raycaster(),o=new T.Vector3(),d=new T.Vector3();
+ const rows=Array.from({length:4},(_,k)=>Array.from({length:32},(_,i)=>{
+  const a=i*Math.PI/16,x=Math.sin(a),z=Math.cos(a),y=.55+k*.084+.055*x*x;
+  o.set(x*2,y-1.01,z*2);d.set(-x,0,-z);ray.set(o,d);
+  const hit=ray.intersectObject(shell,false)[0];
+  return hit?[hit.point.x+x*.037,y,hit.point.z+z*.037]:[x*.746,y,z*.511];
+ }));
+ const ring=(i,j)=>rows[j][i%32];
+ for(let j=0;j<3;j++)for(let i=0;i<32;i++){
+  const a=ring(i,j),b=ring(i+1,j),c=ring(i+1,j+1),d=ring(i,j+1);
+  const k=(i%2)+(j%2),v=threadTone.setHex(k===2?0xdef0e8:k===1?0x758797:0x192a44);
+  position.push(...a,...b,...d,...b,...c,...d);for(let u=0;u<6;u++)colors.push(v.r,v.g,v.b);
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(position,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();return geo;
+}
+const scarf=gingham(),scarfMat=new T.MeshStandardMaterial({roughness:.88,side:T.DoubleSide,vertexColors:true});
+const goldCollar=new T.TubeGeometry(new T.CatmullRomCurve3([[-.57,.79,.264],[-.42,.69,.385],[0,.644,.471],[.42,.69,.385],[.57,.79,.264]].map(p=>new T.Vector3(...p))),22,.034,6,false);
+const eyes=(p,x,y,z,s=1,c=darkEye)=>{
+ for(const i of [-1,1])mesh(p,eyeGeo,c,x+i*.22*s,y,z,s,s,s);
+};
+export function fieldActor(parent,kind){
+ const g=new T.Group(),body=new T.Group(),complements=new T.Group();g.add(body,complements);parent.add(g);
+ let hand=null,cloth=[],feet=[],glow=null;
+ const f=(mm,x=.35,y=.152,z=.14)=>{for(const i of [-1,1])feet.push(mesh(g,footGeo,mm,i*x,y,z))};
+ if(kind==='non'){
+  const husk=std(0x93a460,.60),rice=std(0xcaa260,.77,.02),lip=std(0x895330,.7,.15),plait=std(0xe2bf77,.67);
+  mesh(body,ball,husk,0,.805,0,.73,.615,.655);f(lead);eyes(body,0,.918,.597,1.07);
+  mesh(body,new T.ConeGeometry(1.145,1.035,28),rice,0,1.84,-.035,1,1,1);
+  mesh(body,bent,lip,0,1.329,-.035,2.28,.09,2.28);
+  for(let j=0;j<7;j++){
+   const u=(j+1)/8,o=mesh(body,new T.TorusGeometry(1.145*(1-u),.015,4,32),j%2?lip:plait,0,1.333+u*1.033,-.035);
+   o.rotation.x=Math.PI/2;
+  }
+  mesh(body,gem,gold,0,2.38,-.035,.14,.25,.14);
+  hand=new T.Group();g.add(hand);
+  let d=mesh(hand,new T.CylinderGeometry(.69,.69,.145,9),lip,0,.875,0);d.rotation.x=Math.PI/2;
+  for(let j=0;j<3;j++){let o=mesh(hand,new T.TorusGeometry(.56-j*.15,.026,5,20),j===0?gold:plait,0,.875,.092);o.rotation.z=j*.4}
+  mesh(hand,gem,leafMetal(),0,.875,.135,.30,.40,.13);
+  mesh(complements,tube,bronze,.81,.81,.17,.13,1.26,.15).rotation.z=.51;
+  mesh(complements,blade,bladeDark,1.02,1.06,.17,.31,.55,.78).rotation.z=.51;
+ }else if(kind==='ran'){
+  mesh(body,ranBody,cobalt,0,1.01,0,1,1,1);eyes(body,0,1.025,.489,1.02);f(cobalt);mesh(body,scarf,scarfMat);
+  let root=new T.Group();root.position.set(.64,.67,-.15);body.add(root);
+  for(let j=0;j<8;j++){
+   const unit=new T.Group();root.add(unit);if(j)unit.position.z=-.235;
+   for(let k=0;k<4;k++){
+    const m=(k+j)%2===0?scarfB:scarfA;
+    mesh(unit,cube,m,(k%2-.5)*.16,-.04,(-.5-Math.floor(k/2))*.12,.168,.048,.126);
+   }
+   cloth.push(unit);root=unit;
+  }
+  mesh(body,gem,gold,.42,.72,.454,.15,.175,.075);
+  hand=new T.Group();g.add(hand);
+  mesh(hand,tube,ink,0,0,0,.075,2.31,.081);
+  mesh(hand,spear,bladeDark,0,.87,0,.43,.69,.97);
+  mesh(hand,spearGlow,rune,0,.87,0,.43,.69,2.8);
+ }else if(kind==='ao'){
+  mesh(body,aoBody,robe,0,1.03,0,1,1,1);
+  eyes(body,0,.947,.451,.91);f(robe,.28);
+  const brocade=std(0xe2b32e,.55,.29),silk=std(0x9e4856,.65);
+  mesh(body,goldCollar,brocade);
+  mesh(body,gem,brocade,0,.639,.502,.192,.16,.117);
+  for(const i of [-1,1]){
+   mesh(body,gem,brocade,i*.86*.14,.643,.472,.242,.156,.048).rotation.z=i*.125;
+   mesh(body,cube,silk,i*.49,.53,-.27,.147,.62,.194).rotation.z=-i*.16;
+  }
+  for(const [x,y] of [[.16,.49],[.22,.34]])mesh(body,gem,brocade,x,y,.432,.061,.064,.033);
+ }else if(kind==='lost'){
+  const m=std(0x786a94,.57),shade=std(0x222a45,.5);
+  mesh(body,ball,m,0,.75,0,.59,.54,.58);eyes(body,0,.80,.55,.87);f(shade,.27);
+  mesh(body,ball,shade,0,1.08,-.07,.65,.35,.61);
+  hand=new T.Group();g.add(hand);
+  mesh(hand,tube,bronze,-.72,.69,.08,.081,1.44,.081);
+  glow=mesh(hand,gem,fire,-.72,1.45,.088,.22,.43,.22);
+ }else{
+  const m=std(0x202c4c,.53,.19),hint=std(0x527d94,.41,.16);
+  mesh(body,ball,m,0,.68,0,.64,.61,.55);eyes(body,0,.764,.498,.87,rune);
+  mesh(body,gem,hint,0,1.19,-.13,.41,.85,.61);
+  for(const i of [-1,1]){const k=mesh(body,gem,hint,i*.494,.64,-.19,.36,.94,.51);k.rotation.z=i*.46}
+  const band=mesh(body,new T.TorusGeometry(.59,.021,4,22),rune,0,.39,0);band.rotation.x=Math.PI/2;
+  glow=mesh(body,gem,rune,0,.36,.545,.12,.17,.085);
+ }
+ return {g,body,complements,hand,cloth,feet,glow};
+}
+function leafMetal(){return std(0x688b68,.32,.55)}

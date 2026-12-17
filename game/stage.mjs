@@ -1,6 +1,7 @@
 import * as T from './three.mjs';
 import {Canvas3D} from './software.mjs';
-import {castActors} from './mascots.mjs';
+import {castActors,fieldActor} from './mascots.mjs';
+import {Field} from './field.mjs';
 import {paintSky,worldFloor,structures,glow} from './environment.mjs';
 import {clamp,TAU,turn,MOVES} from './combat.mjs';
 
@@ -38,7 +39,7 @@ export class Stage{
  constructor(container,sky,fx){
   this.container=container;
   const search=new URLSearchParams(location.search);
-  this.gallery=search.has('gallery');this.angle=Number(search.get('angle')||0)*PI/180;
+  this.gallery=search.has('gallery');this.kind=search.get('gallery')||'';this.angle=Number(search.get('angle')||0)*PI/180;
   this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(51,1,.07,95);
   this.sky=sky;this.skyCtx=sky.getContext('2d');this.fx=fx;this.g=fx.getContext('2d');
@@ -50,10 +51,13 @@ export class Stage{
   this.scene.add(key,this.rim,this.lamp,new T.HemisphereLight(0xd1e3ff,0x814a43,1.6));
   worldFloor(this.scene,this.soft);
   this.objects=structures(this.scene);this.actors=castActors(this.scene);
+  this.field=new Field(this.scene,this.soft);
+  this.bust=['non','ran','ao','lost','spirit'].includes(this.kind)?fieldActor(this.scene,this.kind):null;
+  this.orbit=0;this.prevMode='';this.fly=0;this.roll=0;
   this.sh=[shadow(this.scene),shadow(this.scene)];
-  this.zones=[0,1,2,3].map(i=>{
+  this.zones=Array.from({length:12},(_,i)=>{
    const geometry=new T.BufferGeometry();
-   const positions=new T.BufferAttribute(new Float32Array(56*6*3),3);positions.setUsage(T.DynamicDrawUsage);
+   const positions=new T.BufferAttribute(new Float32Array(114*6*3),3);positions.setUsage(T.DynamicDrawUsage);
    geometry.setAttribute('position',positions);
    const mesh=new T.Mesh(geometry,plain(0xffb747,.2));mesh.frustumCulled=false;mesh.renderOrder=i+10;
    this.scene.add(mesh);return mesh;
@@ -66,7 +70,7 @@ export class Stage{
   this.container.replaceChildren(this.renderer.domElement);
   if(this.soft){this.renderer.limitW=1070;this.renderer.limitH=680;this.profileTime=0;this.profileFrames=0}
   else this.renderer.domElement.addEventListener('webglcontextlost',e=>{
-   e.preventDefault();this.renderer=new Canvas3D();this.soft=true;this.mount();worldFloor(this.scene,true);this.resize();
+   e.preventDefault();this.renderer=new Canvas3D();this.soft=true;this.mount();worldFloor(this.scene,true);this.field?.setRenderer(true);this.resize();
   },{once:true});
  }
  resize(){
@@ -78,7 +82,8 @@ export class Stage{
   this.fx.width=this.sky.width=this.w;this.fx.height=this.sky.height=this.h;
   this.skyPhase='';this.dpi=s;
  }
- reset(){this.yaw=0;this.crossed=false;this.effects.length=this.particles.length=0;this.flash=this.kick=this.pain=this.recoil=0}
+ reset(){this.yaw=0;this.orbit=0;this.prevMode='';this.crossed=false;this.effects.length=this.particles.length=0;this.flash=this.kick=this.pain=this.recoil=0}
+ turnCamera(theta){this.orbit+=theta;}
  point(x,y,z){
   vec.set(x,y,z).project(this.camera);
   if(vec.z>1||vec.z< -1)return null;
@@ -100,6 +105,10 @@ export class Stage{
   if(k==='dodge'){fx(.41,'#94ddda');burst('#93eff5',12,.42,.19)}
   if(k==='hit'){this.recoil=.25;kick(e.finisher?.72:e.heavy?.43:.22,e.finisher?.55:e.heavy?.26:.12);fx(.36,'#fff5ae');burst('#ffd67c',e.finisher?63:27,e.heavy?1.3:.77)}
   if(k==='wind')this.recoil=0;
+  if(k==='collect'||k==='restore'||k==='seal'||k==='shortcut'||k==='rest'){fx(.75,'#d7ffbe');burst('#bfff9f',39,.64,.56);kick(.14,.05)}
+  if(k==='gate'||k==='cinematic'){fx(1.35,'#ffe4ad');burst('#ffe4ad',59,.80,.76);kick(.35,.19)}
+  if(k==='deflect'){fx(.32,'#edd1a7');burst('#ffc777',26,.93,1.12);kick(.16,.18)}
+  if(k==='faint'){fx(.6,'#ccedd8');burst('#6afde3',24,.65,.71)}
   if(k==='impact'){fx(.42,MOVES[e.cast.move].red?'#ff584c':'#ffbb69');burst('#ff9267',22,1,.11);kick(.19,0)}
   if(k==='cue')fx(.28,e.red?'#ff7d61':'#fffad1');
   if(k==='counter'||k==='break'){fx(.59,'#a7fff5');burst('#c3fff0',44,1.2);kick(.4,.38)}
@@ -123,17 +132,27 @@ export class Stage{
     this.profileTime=0;this.profileFrames=0;
    }
   }
-  const g=this.camera,t=time,b=run.boss,p=run.player,m=state==='menu'&&!this.gallery,red=b.phase===2&&run.outcome!=='win',path=run.mode==='path';
+  const g=this.camera,t=time,b=run.sen??run.boss,p=run.player,m=state==='menu'&&!this.gallery,red=b.phase===2&&run.outcome!=='win',path=run.mode==='path';
+  const explore=run.mode==='world',intro=run.mode==='intro',zone=explore?run.zone.name:'';
+  const world=explore&&!this.gallery&&!m;
+  if(this.prevMode!==run.mode&&world)this.yaw=this.orbit;
+  this.prevMode=run.mode;
   const menu=m,vert=g.aspect<1;
   const current=red?'blood':'gold';
   if(current!==this.skyPhase){paintSky(this.sky,red);this.skyPhase=current;this.rim.color.setHex(red?0xff5e77:0x99dcff)}
+  const fieldFog=zone==='Rừng Nón'?0x243f44:zone==='Ruộng Gương'?0x44556c:0x33535d;
+  this.scene.fog.color.setHex(fieldFog);
+  if(this.soft){
+   const colored=zone==='Rừng Nón'?[54,76,64]:zone==='Ruộng Gương'?[69,77,101]:[50,78,86];
+   this.renderer.skyFog=0xff000000|colored[2]<<16|colored[1]<<8|colored[0];
+  }
   this.kick=Math.max(0,this.kick-delta*1.48);this.flash=Math.max(0,this.flash-delta*2.7);this.pain=Math.max(0,this.pain-delta*1.23);this.recoil=Math.max(0,this.recoil-delta);
   const shake=this.reduced?0:this.kick**1.35,jx=shake*.37*sin(t*117),jy=shake*.29*cos(t*132);
   const {hero,queen,chung,sen,sword,staff,thread,wings,halo,deep,rose}=this.actors;
   const gallery=this.gallery;
   if(gallery){
    const z=10.27*Math.max(1,1.62/g.aspect);
-   g.position.set(0,2.35,z);g.lookAt(0,1.73,0);
+   g.position.set(0,2.35,this.bust?z*.831:z);g.lookAt(0,this.bust?1.58:1.73,0);
    hero.position.set(-2.36,0,0);hero.rotation.y=this.angle;queen.position.set(1.45,0,0);queen.rotation.y=this.angle;
    hero.scale.setScalar(1.32);queen.scale.setScalar(1.14);g.fov=37;
   }else if(menu){
@@ -142,6 +161,25 @@ export class Stage{
    hero.position.set(vert?-.64:.38,0,vert?2.77:2.51);hero.rotation.y=.26+.10*sin(t*.6);
    queen.position.set(vert?.68:Math.min(3.8,g.aspect*2.055),0,-1.52);queen.rotation.y=-.32+.13*sin(t*.34);
    hero.scale.setScalar(vert?.86:.97);queen.scale.setScalar(vert?1.03:1.19);
+  }else if(intro){
+   const u=run.intro,v=vert?.79:1;g.fov=vert?61:47;
+   const f=(a,b,n)=>lerp(a,b,ease(n));
+   if(u<2.21){g.position.set(f(5.76,3.25,u/2.21)*v,f(2.8,1.64,u/2.21),f(10.3,7.06,u/2.21));g.lookAt(.18,1.21,1.15)}
+   else if(u<4.68){const n=(u-2.21)/2.47;g.position.set(f(-3.85,-2.29,n)*v,f(1.93,2.58,n),f(5.36,3.53,n));g.lookAt(0,1.79,-1.0)}
+   else{const n=(u-4.68)/2.02;g.position.set(f(-.72,.72,n),f(2.07,3.18,n),f(5.64,p.z+5.92,n));g.lookAt(0,1.37,f(-.20,4.72,n))}
+   hero.position.set(p.x,0,p.z);hero.rotation.y=p.dir;queen.position.set(b.x,0,b.z);queen.rotation.y=b.dir;
+   hero.scale.setScalar(.865);queen.scale.setScalar(1.32);
+  }else if(world){
+   const at=run.focus, lock=run.manual&&at&&at.hp>0;
+   const target=lock?Math.atan2(p.x-at.x,p.z-at.z):this.orbit;
+   this.yaw+=turn(this.yaw,target)*(1-Math.exp(-delta*(lock?8:5.5)));
+   const u=sin(this.yaw),v=cos(this.yaw),n=lock?clamp((run.gap-2)/8):0;
+   const d=(5.46+.63*n)*(vert?1.26:1)-shake*.32,a=.90+(.20*n),Y=3.15+1.31*(lock?1-n:0);
+   g.position.set(p.x+u*d+a*v+jx,Y+jy,p.z+v*d-a*u);
+   g.lookAt(p.x-u*(1.98+.49*n),1.04+.16*n,p.z-v*(1.98+.49*n));
+   g.fov=vert?61:52;
+   hero.position.set(p.x,0,p.z);hero.rotation.y=p.dir;hero.scale.setScalar(.865);
+   queen.position.set(b.x,0,b.z);queen.rotation.y=b.dir;
   }else{
    hero.scale.setScalar(.865);queen.scale.setScalar(1.32);
    const n=clamp((run.gap-2)/7),v=vert?Math.max(1,Math.min(1.41,.8/g.aspect)):1;
@@ -158,6 +196,17 @@ export class Stage{
    hero.position.set(p.x,0,p.z);queen.position.set(b.x,0,b.z);hero.rotation.y=p.dir;queen.rotation.y=b.dir;
   }
   this.wasMenu=menu;g.updateProjectionMatrix();g.updateMatrixWorld();
+  if(this.bust){
+   this.bust.g.visible=gallery;this.bust.g.rotation.y=this.angle;
+   this.bust.g.scale.setScalar(1.62);
+   if(this.bust.hand){
+    if(this.kind==='non')this.bust.hand.position.set(.83,-.05,.60);
+    if(this.kind==='ran'){this.bust.hand.position.set(-.75,.82,.26);this.bust.hand.rotation.z=-.65}
+   }
+  }
+  hero.visible=!this.bust||!gallery;queen.visible=(!world||p.z<12.0)&&(!this.bust||!gallery);
+  if(run.profile)this.field.update(run,this,t,delta,world);
+  this.sh[0].visible=hero.visible;this.sh[1].visible=queen.visible;
   for(const {obj,x,z,r,gate} of this.objects){
    vec.set(x,1,z).applyMatrix4(g.matrixWorldInverse);
    obj.visible=(-vec.z>r*.25)&&Math.abs(vec.x)<-vec.z*Math.tan(g.fov*PI/360)*g.aspect+r;
@@ -192,19 +241,19 @@ export class Stage{
    sword.position.set(-.76,.62+huff,.29);sword.rotation.order='XYZ';
    sword.rotation.set(parry?.52:.37,0,parry?-1.02:menu&&vert?-.16:menu||gallery?.45:.81+.13*sin(p.walk*3.1)*pace);
   }
-  const bz=run.tell,stun=b.action==='stun',phase=b.action==='phase',wind=b.action==='wind',strike=b.action==='recover'&&b.clock<.34,fall=run.outcome==='win';
+  const bz=b.action==='wind'?clamp(b.clock/b.duration):0,stun=b.action==='stun',phase=b.action==='phase',wind=b.action==='wind',strike=b.action==='recover'&&b.clock<.34,fall=run.outcome==='win';
   const lift=wind&&MOVES[b.move].shape==='spot'?ease(bz)*1.09:0;
   const bob=.071*sin(t*3.7);
-  queen.position.y=.166+bob+lift+(phase?.54*sin(b.clock*PI/2):0);
+  queen.position.y=.166+bob+lift+(phase?.54*sin(b.clock*PI/2):0)+(intro?.53*ease((run.intro-1.4)/2.5):0);
   queen.rotation.z=stun?-.13:wind?-.085*bz:this.recoil*.62;
   sen.body.rotation.set(stun?.25:wind?-.11*bz:.0,0,fall?-.52:.016*sin(t*3.53));
   sen.body.scale.y=fall?.61:stun?.73:1+bob*.24;
   halo.rotation.z=t*(red?.43:.17);halo.visible=!fall;
   wings.forEach((o,i)=>{
    const distance=i-3;
-   o.rotation.z=distance*(stun?.65:wind?.52+.075*bz:.442)+.035*sin(t*2.2+i);
+   o.rotation.z=distance*(intro?lerp(.08,.445,ease((run.intro-1.31)/2.85)):stun?.65:wind?.52+.075*bz:.442)+.035*sin(t*2.2+i);
    o.rotation.x=-.17+.045*sin(t*3.55-i)-(fall?.95:0);
-   const s=fall?.53:stun?.72:phase?1.15:wind?1+.10*bz:1;
+   const s=fall?.53:stun?.72:phase?1.15:wind?1+.10*bz:intro?lerp(.52,1.04,ease(run.intro/3.4)):1;
    o.scale.setScalar(s);
   });
   deep.color.setHex(red?0xac1836:0x812849);rose.color.setHex(red?0xf65e68:0xc3546d);
@@ -212,7 +261,9 @@ export class Stage{
   staff.position.set(1.11,1.33+liftArm*.50,.21+liftArm*.37);
   staff.rotation.set(.12+liftArm*.61,0,stun?-1.34:strike?lerp(1.55,-.5,ease(b.clock/.34)):wind?-.56-liftArm*.91:menu?-.27+.03*sin(t*2.37):-.48+.062*sin(t*2.37));
   if(red&&wind){staff.rotation.y=bz*1.62;staff.rotation.x=bz*1.49}
-  this.locks.visible=!menu&&!gallery&&!path&&!fall;this.locks.position.set(b.x,0,b.z);
+  const target=world?run.manual&&run.focus:!path&&!intro&&b;
+  this.locks.visible=!!target&&!menu&&!gallery&&!fall;
+  if(target){this.locks.position.set(target.x,0,target.z);this.locks.scale.setScalar(world?.62:1)}
   this.sh[0].position.set(hero.position.x,0,hero.position.z);this.sh[1].position.set(queen.position.x,0,queen.position.z);
   this.sh[0].scale.setScalar(.85);this.sh[1].scale.setScalar(1.33-lift*.19);
   this.lamp.position.set(hero.position.x-1.24,2.74,hero.position.z+1.1);
@@ -221,30 +272,38 @@ export class Stage{
   this.paint(run,t,delta,menu,gallery);
  }
  telegraph(run,gallery){
-  const b=run.boss,active=b.action==='wind'&&!gallery&&!run.outcome;
-  for(const zone of this.zones)zone.visible=!!active;
-  if(!active)return;
-  const m=MOVES[b.move],cast=b.cast;
-  const color=m.red?0xff493d:0xffb347;
-  for(let k=0;k<this.zones.length;k++){
-   const zone=this.zones[k],geo=zone.geometry,attr=geo.attributes.position,y=.022+k*.004;
+  const b=run.boss;
+  const casting=gallery||run.outcome?[]:run.isWorld?run.enemies.filter(e=>e.hp>0&&e.action==='wind'):b.action==='wind'?[b]:[];
+  casting.sort((a,b)=>(a.duration-a.clock)-(b.duration-b.clock));
+  for(let i=0;i<this.zones.length;i++){
+   const k=i%4,foe=casting[(i/4)|0];
+   const zone=this.zones[i],geo=zone.geometry,attr=geo.attributes.position,y=.021+i*.002;
+   zone.visible=!!foe;
+   if(!foe)continue;
+   const m=MOVES[foe.move],cast=foe.cast,color=m.red?0xff493d:0xffb347;
    const inward=k>=2,outline=k%2===1;
-   const pts=this.contour(cast,m,inward?Math.max(.006,run.tell):1);
+   let r=inward?Math.max(.006,clamp(foe.clock/foe.duration)):1;
+   if(m.inner)r=(m.inner+(m.reach-m.inner)*r)/m.reach;
+   const pts=this.contour(cast,m,r),inner=m.inner?this.contour(cast,m,m.inner/m.reach):null;
    let n=0;
    const v=(x,z)=>attr.setXYZ(n++,x,y,z);
    if(outline){
-    for(let i=0;i<pts.length;i++){
-     const a=pts[i],q=pts[(i+1)%pts.length],dx=q[0]-a[0],dz=q[1]-a[1];
-     const sc=(inward?.016:b.cue?.036:.021)/(Math.hypot(dx,dz)||1),ux=-dz*sc,uz=dx*sc;
+    for(const pp of inner&&!inward?[pts,inner]:[pts])for(let j=0;j<pp.length;j++){
+     const a=pp[j],q=pp[(j+1)%pp.length],dx=q[0]-a[0],dz=q[1]-a[1];
+     const sc=(inward?.016:foe.cue?.044:.023)/(Math.hypot(dx,dz)||1),ux=-dz*sc,uz=dx*sc;
      v(a[0]-ux,a[1]-uz);v(a[0]+ux,a[1]+uz);v(q[0]+ux,q[1]+uz);
      v(q[0]+ux,q[1]+uz);v(q[0]-ux,q[1]-uz);v(a[0]-ux,a[1]-uz);
     }
    }else{
-    for(let i=0;i<pts.length;i++){v(cast.x,cast.z);v(...pts[i]);v(...pts[(i+1)%pts.length])}
+    for(let j=0;j<pts.length;j++){
+     const next=(j+1)%pts.length;
+     if(inner){v(...inner[j]);v(...pts[j]);v(...pts[next]);v(...pts[next]);v(...inner[next]);v(...inner[j]);}
+     else{v(cast.x,cast.z);v(...pts[j]);v(...pts[next]);}
+    }
    }
    geo.setDrawRange(0,n);geo.userData.used=n;attr.needsUpdate=true;
-   zone.material.color.setHex(outline&&b.cue?0xfffbd9:color);
-   zone.material.opacity=outline?(inward?.76:.94):(inward?.105:run.danger?.23:.12);
+   zone.material.color.setHex(outline&&foe.cue?0xfffbd9:color);
+   zone.material.opacity=outline?(inward?.76:.95):(inward?.105:run.contains(cast)?.27:.12);
   }
  }
  contour(c,m,r=1){
@@ -325,7 +384,8 @@ export class Stage{
     this.path(swing,0,null,'#fffffb',scale*1.3*fade,false);
    }else if(o.kind==='impact'){
     let m=MOVES[o.cast.move],points=this.contour(o.cast,m,1+.09*u);
-    this.path(points,.06+u*.19,c+'3d',c,scale*6*fade);
+    this.path(points,.06+u*.19,m.inner?null:c+'3d',c,scale*6*fade);
+    if(m.inner)this.path(this.contour(o.cast,m,m.inner/m.reach),.06+u*.19,null,c,scale*5*fade);
     if(m.shape==='arc')this.path(points.slice(1),.72+u*.55,null,c,scale*10*fade,false);
     if(m.shape==='spot'){
      const q=this.point(o.x,.12,o.z);
@@ -365,6 +425,7 @@ export class Stage{
    }
   }
   g.restore();
+  if(run.profile)this.field.effects(this,run,t,menu||gallery);
   if(this.flash>.03&&!this.reduced){g.globalAlpha=this.flash*.6;g.fillStyle='#ffddb9';g.fillRect(0,0,w,h);g.globalAlpha=1}
   if(this.pain>.02){
    const gradient=g.createRadialGradient(w/2,h/2,h*.19,w/2,h/2,w*.62);gradient.addColorStop(0,'#c90b0b00');gradient.addColorStop(1,'#dc1e0e');g.fillStyle=gradient;g.globalAlpha=this.pain;g.fillRect(0,0,w,h);g.globalAlpha=1;
