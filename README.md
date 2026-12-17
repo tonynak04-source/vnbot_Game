@@ -39,3 +39,5 @@ Mở <http://localhost:4173>. Thêm `?cpu` nếu cần buộc dùng bộ vẽ 3D
 ## Nguồn
 
 [UI của VNBot gốc](docs/vnbot-interface.md), [NOTICE](NOTICE), [AGPL-3.0-only](LICENSE), [Three.js](game/THREE-LICENSE.txt) và [Lucide](game/LUCIDE-LICENSE.txt). Dựng cảnh và mascot 3D riêng cho game; không dùng tài nguyên của ELDEN RING.
+
+[Đóng gói và kiểm thử Windows x64](docs/windows-build.md).

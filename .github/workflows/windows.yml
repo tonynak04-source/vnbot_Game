@@ -1,0 +1,69 @@
+name: Mộ Trăng · Windows x64
+
+on:
+  push:
+    branches: [main, feature/tan-nguyet]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Test game, package EXE and play via WebView2
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Game rules and saves
+        shell: bash
+        run: node --test tests/*.test.mjs
+      - name: Compile the portable x64 EXE and offline page
+        run: python desktop/build.py
+      - name: Verify PE, embedded HTML, notices and hashes
+        run: python tests/desktop-pack.py
+      - name: Run exact ZIP executable and verify rendered gameplay
+        shell: pwsh
+        run: ./desktop/smoke.ps1 -InstallOnRunner
+      - name: Windows ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/VNBot-Mo-Trang-Windows-x64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: HTML ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/VNBot-Mo-Trang-Reforged-Offline.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: Smoke evidence and SHA-256
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows-evidence
+          path: |
+            dist/SHA256SUMS.txt
+            dist/VNBot-Mo-Trang-smoke.log
+            dist/VNBot-Mo-Trang-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
