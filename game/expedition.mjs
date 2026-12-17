@@ -67,7 +67,8 @@ export class Expedition extends Run {
   if(this.mode!=='intro')super.command(command);
  }
  bound(){return {shortcut:this.profile.shortcut,gate:this.profile.gate,arena:this.profile.gate}}
- displace(p,dx,dz){if(this.isWorld)moveOn(p,dx,dz,this.bound());else super.displace(p,dx,dz)}
+ walk(p,dx,dz){moveOn(p,dx,dz,this.bound())}
+ displace(p,dx,dz){if(this.isWorld)this.walk(p,dx,dz);else super.displace(p,dx,dz)}
  lock(){
   if(!this.isWorld||this.outcome)return;
   if(this.manual){this.manual=false;this.emit('free');return}
@@ -129,10 +130,10 @@ export class Expedition extends Run {
    this.talk('Đốm',['Chiếc vò men xanh của anh rơi ở bờ đông Ruộng Gương. Đem về nhé. Anh biết lối tắt lên lăng.']);return;
   }
   if(e.kind==='lantern'){
-   q.lanterns.push(e.id);this.emit('collect',e,{name:e.name});this.change();return;
+   q.lanterns.push(e.id);this.emit('collect',e,{name:e.name,item:e.id});this.change();return;
   }
   if(e.kind==='jar'){
-   q.jar=true;this.emit('collect',e,{name:e.name});this.change();return;
+   q.jar=true;this.emit('collect',e,{name:e.name,item:e.id});this.change();return;
   }
   if(e.kind==='gate'){
    if(q.seals.length!==2){this.talk('Cổng Hồi Nguyệt',['Trên cửa có hai lỗ khảm: hình chiếc lá và mặt gương. Còn thiếu '+(2-q.seals.length)+' ấn.']);return}
@@ -142,7 +143,7 @@ export class Expedition extends Run {
   if(this.engaged){this.emit('unavailable',p,{why:'Có kẻ địch ở gần · chưa thể nghỉ'});return}
   if(e.kind==='altar'&&!q.lit){this.talk('Đèn chân lăng',['Bấc đèn đã nguội. Áo Dài cần ba ngọn đèn để thắp lại lối này.']);return}
   q.checkpoint=e.kind==='altar'?'north':'hub';
-  p.hp=p.energy=100;p.potions=this.maxPotions;this.change();this.emit('rest',e,{name:e.name});
+  p.hp=this.limits.maxHp;p.energy=this.limits.maxEnergy;p.potions=this.maxPotions;this.change();this.emit('rest',e,{name:e.name});
  }
  enterArena(force=false){
   const p=this.player,b=this.sen,q=this.profile;
@@ -177,7 +178,8 @@ export class Expedition extends Run {
   const p=this.player,a=p.attack,hit=this.enemies.filter(e=>e.hp>0&&dist(p,e)<=a.reach&&Math.abs(turn(p.dir,angle(p,e)))<1.52);
   hit.sort((l,r)=>dist(p,l)-dist(p,r));
   this.emit('slash',p,{dir:p.dir,action:p.action,combo:p.combo});
-  for(const e of hit.slice(0,p.action==='heavy'?2:1)){
+  let proc=false;
+  for(const e of hit.slice(0,Math.max(a.targets??1,p.action==='heavy'?2:1))){
    const f=Math.abs(turn(e.dir,angle(e,p))),stun=e.action==='stun',rest=e.action==='recover';
    if(e.kind==='non'&&f<1.33&&!stun&&!rest&&e.action!=='wind'){
     e.poise=Math.min(100,e.poise+(p.action==='heavy'?28:8));this.emit('deflect',e,{dir:p.dir});
@@ -189,6 +191,7 @@ export class Expedition extends Run {
    this.frost=fin?.153:h?.08:.049;
    e.hp=Math.max(0,e.hp-damage);e.lastHit=this.time;
    this.emit('hit',e,{power:damage,heavy:h,finisher:fin,dir:p.dir,monster:e.id});
+   if(!proc){this.connect(a,p.action);proc=true;}
    if(fin){e.poise=0;e.action='recover';e.clock=0;e.duration=.65;this.stats.punish++;}
    else if(!stun)e.poise=Math.min(100,e.poise+a.break+(f>1.32?9:0));
    if(e.hp===0){
@@ -232,7 +235,7 @@ export class Expedition extends Run {
   if(e.action==='recover'){
    if(e.slide&&e.clock<.31){
     const n=e.slide*(1.58-1.12*(e.clock/.31))*dt/.31;
-    moveOn(e,Math.sin(e.dir)*n,Math.cos(e.dir)*n,this.bound());
+    this.walk(e,Math.sin(e.dir)*n,Math.cos(e.dir)*n);
    }
    if(e.clock<e.duration)return;
    e.action='idle';e.clock=0;e.slide=0;
@@ -242,7 +245,7 @@ export class Expedition extends Run {
   const id=order[e.seq%order.length],m=MOVES[id];
   if(gap>(id==='river'?6.42:m.reach*.83)){
    const speed=(e.kind==='ran'?3.57:e.kind==='non'?1.68:2.32)*dt;
-   moveOn(e,Math.sin(e.dir)*speed,Math.cos(e.dir)*speed,this.bound());
+   this.walk(e,Math.sin(e.dir)*speed,Math.cos(e.dir)*speed);
   }else if(e.clock>(isLord?.45:.63)){
    e.seq++;e.action='wind';e.clock=0;e.duration=m.wind*(this.hard?.88:1);e.cue=0;e.dir=angle(e,p);
    e.cast={x:e.x,z:e.z,dir:e.dir,move:id};e.move=id;this.emit('wind',e,{id});
@@ -255,11 +258,11 @@ export class Expedition extends Run {
   const p=this.player;
   if(!this.contains(c))return;
   if(p.inv>0){
-   if(p.action==='dodge'){this.stats.evades++;this.frost=.052;p.energy=Math.min(100,p.energy+17);this.emit('evade')}
+   if(p.action==='dodge'){this.stats.evades++;this.frost=.052;p.energy=Math.min(this.limits.maxEnergy,p.energy+17);this.emit('evade')}
    return;
   }
   if(!m.red&&p.action==='parry'&&p.clock<=(this.hard?.204:.265)){
-   this.frost=.111;this.stats.parries++;p.inv=.29;p.energy=Math.min(100,p.energy+35);this.act('idle',0);this.emit('counter');
+   this.frost=.111;this.stats.parries++;p.inv=.29;p.energy=Math.min(this.limits.maxEnergy,p.energy+35);this.connect(this.technique('parry',0),'parry');this.act('idle',0);this.emit('counter');
    if(e.kind==='spirit'){
     e.hp=Math.max(0,e.hp-18);this.emit('hit',e,{power:18,dir:p.dir,monster:e.id});
     if(e.hp<=0){this.stats.kills++;e.action='dead';this.emit('faint',e,{monster:e.id});return;}
@@ -271,13 +274,14 @@ export class Expedition extends Run {
   }
   super.hurt(m,c);
  }
+ onSenFell(){this.profile.win=true;this.change()}
  update(dt,dx=0,dz=0){
   if(this.mode==='intro'){
    this.intro+=dt;if(this.intro>=INTRO_LEN)this.enterArena(true);return;
   }
   if(this.mode==='battle'){
    const before=this.outcome;super.update(dt,dx,dz);
-   if(!before&&this.outcome==='win'){this.profile.win=true;this.change()}
+   if(!before&&this.outcome==='win')this.onSenFell();
    return;
   }
   if(this.outcome)return;

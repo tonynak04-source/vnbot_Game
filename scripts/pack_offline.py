@@ -64,7 +64,7 @@ readme = "Giải nén rồi mở Mo-Trang.html bằng Chrome hoặc Edge. Không
 with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
     z.write(page,page.name)
     z.writestr("MO-GAME.txt",readme)
-    for p in ("LICENSE","NOTICE","NOTICE-VNBOT","LICENSE-APACHE","game/THREE-LICENSE.txt"):
+    for p in ("LICENSE","NOTICE","NOTICE-VNBOT","LICENSE-APACHE","game/THREE-LICENSE.txt","game/LUCIDE-LICENSE.txt"):
         if (repo / p).is_file():
             z.write(repo/p,Path(p).name)
 print(page)

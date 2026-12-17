@@ -5,3 +5,6 @@ The Chưng and Sen mascot designs reference VNBot by the VNBot Authors:
 https://github.com/aikingcorp-spec/VNBot/tree/74b4d367d3599c3913fb4fb85a16896db21b96bf/apps/web/src/assets/vnbot
 The original VNBot attribution is preserved in NOTICE-VNBOT and the vendor license accompanies Three.js.
 Public source distribution does not imply a trademark license or a right to represent AIKING.
+
+Selected UI SVG icons are from Lucide Icons (ISC, including applicable Feather
+notice), vendored without library JavaScript. See game/LUCIDE-LICENSE.txt.

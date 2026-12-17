@@ -7,6 +7,7 @@ import {decorateLandmark} from './field-art.mjs';
 import {fieldActor} from './mascots.mjs';
 import {glow} from './environment.mjs';
 import {TAU,clamp,MOVES} from './combat.mjs';
+import {obscuresPlayer} from './camera-clear.mjs';
 const {sin,cos,PI}=Math;
 const box=new T.BoxGeometry(),rock=new T.IcosahedronGeometry(1,0),boulderGeo=new T.IcosahedronGeometry(1,1);
 const post=new T.CylinderGeometry(.44,.55,1,7),prism=new T.CylinderGeometry(.46,.46,1,6),gem=new T.OctahedronGeometry(.5);
@@ -138,7 +139,7 @@ class Scatter{
  add(geo,x,y,z,sx,sy,sz,color,yaw=0,rx=0,rz=0){
   const u=Math.floor(x/10.5),v=Math.floor(z/10.5),key=u+','+v;
   let ch=this.chunks.get(key);
-  if(!ch){ch={g:new T.Group(),b:new Map(),x:(u+.5)*10.5,z:(v+.5)*10.5,c:0};this.scene.add(ch.g);this.chunks.set(key,ch)}
+  if(!ch){ch={g:new T.Group(),b:new Map(),x:(u+.5)*10.5,z:(v+.5)*10.5,c:0,removable:[]};this.scene.add(ch.g);this.chunks.set(key,ch)}
   if(!ch.b.has(geo))ch.b.set(geo,[]);
   ch.b.get(geo).push([x,y,z,sx,sy,sz,color,yaw,rx,rz]);ch.c++;
  }
@@ -151,6 +152,7 @@ class Scatter{
     j.setMatrixAt(i,o.matrix);j.setColorAt(i,this.colors.setHex(c));
    }
    j.computeBoundingSphere();ch.g.add(j);
+   if(arr.some(a=>a[1]+a[4]>2.1))ch.removable.push({j,arr,hidden:new Uint8Array(arr.length)});;
   }
  }
  update(camera,cpu,x,z){
@@ -159,6 +161,18 @@ class Scatter{
    const d=dxy(ch.x,ch.z,x,z);
    ve.set(ch.x,1,ch.z).applyMatrix4(camera.matrixWorldInverse);
    ch.g.visible=d<(cpu?38:67)&&ve.z<8.4&&Math.abs(ve.x)<-ve.z*vfov+10.5;
+   if(!ch.g.visible)continue;
+   const o=this.transform,near=d<16.5,p={x,z};
+   for(const pack of ch.removable){
+    for(let i=0;i<pack.arr.length;i++){
+     const [u,y,v,sx,sy,sz,,ry,rx,rz]=pack.arr[i];
+     const hide=near&&y+sy>2.1&&obscuresPlayer(camera,p,u,y,v,sx,sy,sz)?1:0;
+     if(hide===pack.hidden[i])continue;
+     pack.hidden[i]=hide;o.position.set(u,y,v);
+     o.rotation.set(rx,ry,rz);o.scale.set(hide?0:sx,hide?0:sy,hide?0:sz);
+     o.updateMatrix();pack.j.setMatrixAt(i,o.matrix);pack.j.instanceMatrix.needsUpdate=true;
+    }
+   }
   }
  }
 }
@@ -260,6 +274,7 @@ function marked(mesh,scale=1){
 }
 export class Field {
  constructor(scene,cpu){
+  const original=new Set(scene.children);
   this.scene=scene;this.canvas=mapPaint();this.cpu=cpu;this.floorGPU=null;
   this.setRenderer(cpu);
   this.scatter=new Scatter(scene,cpu);const random=splitmix(92411);
@@ -310,7 +325,9 @@ export class Field {
    const g=decorateLandmark(kind,{quality:cpu?'lite':'full'});
    g.position.set(x,0,z);this.scene.add(g);return g;
   });
-  this.live=0;
+  this.root=new T.Group();
+  for(const o of scene.children.filter(o=>!original.has(o)))this.root.add(o);
+  scene.add(this.root);
  }
  setRenderer(cpu){
   this.cpu=cpu;

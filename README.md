@@ -1,48 +1,41 @@
-# VNBot: Mộ Trăng — Đầm Vọng
+# VNBot: Mộ Trăng · Kỷ Nguyên Tàn Nguyệt
 
-![Bến Đèn, Rừng Nón, Ruộng Gương và cổng lăng kết xuất trong game](docs/bon-khu-dam-vong.jpg)
+![](docs/hau-lang-reforged.jpg)
 
-Chưng trở lại Bến Đèn vào một đêm không trăng. Tự chọn đi Rừng Nón hoặc Ruộng Gương trước, mang hai ấn vào Lăng Hồi Nguyệt và đánh thức Sen. Đây là **một vùng chơi tự do** với hai nhánh và đường nối, không phải một game thế giới mở cỡ AAA.
+**Bản trên nhánh này: Đầm Vọng Reforged.** Một chương action RPG nguyên bản trên máy tính, với mascot VNBot. Nhánh `main` giữ bản Đầm Vọng trước khi mở rộng.
 
-## Chơi ngay
+[Tải bản chơi offline](release/VNBot-Mo-Trang-Reforged-Offline.zip?raw=1), giải nén rồi mở `Mo-Trang.html` trong Chrome hoặc Edge. Không cần tài khoản, máy chủ hoặc kết nối mạng. Giữ tệp lưu riêng bằng **Xuất bản lưu**, rồi có thể **Nhập bản lưu** ở bản mới.
 
-1. Tải [VNBot-Mo-Trang-Dam-Vong-Offline.zip](release/VNBot-Mo-Trang-Dam-Vong-Offline.zip?raw=1).
-2. Giải nén và mở `Mo-Trang.html` trong Chrome hoặc Edge.
+## Chơi gì trong chương này?
 
-Không cần cài thêm, đăng nhập hoặc kết nối mạng. Game ưu tiên WebGL và có bộ vẽ 3D CPU dự phòng. Bản đấu Sen trước khi mở rộng vẫn có ở [đây](release/VNBot-Mo-Trang-Offline.zip?raw=1).
+- Khám phá Đầm Vọng, Hang Keng và Hậu Lăng. Hai nhánh ngoài mặt đất đưa Chưng đến Nón, Rằn và Lăng Hồi Nguyệt. Sau trận Sen, nước rút và để lộ đường xuống lòng lăng.
+- Nhặt quặng, đổi vũ khí ở **Túi đồ**, nâng vũ khí ở **Lò Chênh**. Vũ khí có Nguyệt thức riêng: tầm đánh, phá thế, hồi sức hoặc đánh nhiều mục tiêu.
+- Theo dõi 10 mục chính/phụ trong nhật ký. Lựa chọn với Chuông Tưởng Niệm đổi cả phần thưởng lẫn địa hình sử dụng được.
+- Có 5 boss gồm Nón, Rằn, Sen, Hộ Chuông và Triều Ngầm, bên cạnh mob nhỏ. Hai độ khó, cảnh boss có thể bỏ qua, lưu tự động tại các mốc.
+- Đây là **chương đầu**, không phải toàn bộ chiến dịch bảy vùng.
 
-## Lối đi và nhiệm vụ
-
-- **Tuyến chính:** đánh Nón để lấy Ấn Lá, đánh Rằn để lấy Ấn Gương. Đủ ấn mới mở cổng lăng. Sen có đoạn mở trận bỏ qua được; hồi Trăng Máu dùng chuỗi đòn dài và vòng đỏ có vùng an toàn.
-- **Ba Ngọn Đèn:** Áo Dài nhờ tìm ba đèn, mở chỗ nghỉ ở chân lăng.
-- **Vò Men Lạc:** trả vò cho Đốm để mở Cầu Sậy từ Ruộng Gương lên lăng và nhận thêm một bình ngọc.
-
-## Điều khiển
+## Điều khiển desktop
 
 | Phím | Hành động |
 | --- | --- |
-| WASD / mũi tên | Đi lại |
+| WASD / mũi tên | Di chuyển |
 | J / K / L | Chém / phản / đánh nặng |
 | Space / Shift | Lăn né |
-| R | Uống bình |
-| E | Tương tác |
-| Q | Khóa mục tiêu |
-| Z / X | Xoay góc nhìn |
-| Tab | Mở bản đồ |
-| Esc | Tạm dừng |
+| E / R | Tương tác / uống bình |
+| I / Tab | Túi đồ / bản đồ và nhật ký |
+| Q / Z, X | Khóa mục tiêu / xoay góc nhìn |
+| Esc | Tạm dừng hoặc đóng bảng |
 
-## Chạy và kiểm thử từ mã nguồn
+## Chạy từ mã nguồn
 
 ```sh
 python3 -m http.server 4173 --directory game
 node --test tests/*.test.mjs
-python3 scripts/pack_offline.py . dist
+python3 scripts/pack_offline.py . dist --archive VNBot-Mo-Trang-Reforged-Offline.zip
 ```
 
-Mở <http://localhost:4173>. Thêm `?cpu` nếu muốn thử bộ vẽ CPU, hoặc mở `/?gallery=1&angle=90` để xem mascot từ các góc.
+Mở <http://localhost:4173>. Thêm `?cpu` nếu cần buộc dùng bộ vẽ 3D CPU dự phòng. Nhìn chất liệu và hình khối không đồng nghĩa với đo FPS trên máy Windows của người chơi.
 
-## Nguồn và nhận diện
+## Nguồn
 
-- [Kịch bản Đầm Vọng](docs/dam-vong.md), [nguồn bộ giao diện](docs/vnbot-interface.md).
-- Mascot 3D dựng cho game, đối chiếu với SVG gốc trong `reference/`. Không dùng tài nguyên của ELDEN RING.
-- [NOTICE](NOTICE), [ghi công VNBot](NOTICE-VNBOT), [AGPL-3.0-only](LICENSE), [Three.js](game/THREE-LICENSE.txt).
+[UI của VNBot gốc](docs/vnbot-interface.md), [NOTICE](NOTICE), [AGPL-3.0-only](LICENSE), [Three.js](game/THREE-LICENSE.txt) và [Lucide](game/LUCIDE-LICENSE.txt). Dựng cảnh và mascot 3D riêng cho game; không dùng tài nguyên của ELDEN RING.

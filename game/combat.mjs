@@ -22,7 +22,15 @@ export const MOVES = {
  knock:{name:'Tán nón',shape:'arc',reach:3.69,span:1.52,wind:.85,power:20,rest:1.20},
  fan:{name:'Nhát Quạt',shape:'circle',reach:3.72,wind:1.22,power:26,rest:1.5,red:true},
  scarf:{name:'Khăn quất',shape:'arc',reach:3.75,span:1.72,wind:.77,power:20,rest:1.01},
- river:{name:'Rẽ nước',shape:'lane',reach:8.35,half:1.37,wind:1.15,power:27,rest:1.31,red:true}
+ river:{name:'Rẽ nước',shape:'lane',reach:8.35,half:1.37,wind:1.15,power:27,rest:1.31,red:true},
+ toll:{name:'Vành chuông',shape:'arc',reach:4.74,span:1.99,wind:1.11,power:23,rest:1.10},
+ tollsplit:{name:'Tiếng vọng sau chân',shape:'spot',reach:2.91,wind:.92,power:29,rest:1.59,red:true},
+ tollwave:{name:'Chuông úp',shape:'ring',reach:6.12,inner:1.98,wind:1.33,power:35,rest:1.63,red:true},
+ undertow:{name:'Nước kéo lùi',shape:'lane',reach:10.12,half:1.45,wind:1.02,power:28,rest:1.39,red:true},
+ sliver:{name:'Lưỡi Vọng',shape:'arc',reach:4.59,span:1.73,wind:.83,power:24,rest:1.19},
+ ebb:{name:'Triều rút',shape:'arc',reach:4.12,span:2.07,wind:.74,power:21,rest:.23},
+ swell:{name:'Triều dâng',shape:'ring',reach:6.88,inner:2.38,wind:.92,power:32,rest:1.79,red:true},
+ storm:{name:'Mạch lũ',shape:'spot',reach:3.34,wind:1.19,power:30,rest:1.31,red:true}
 };
 const patterns=[['crescent','lance','bloom','crescent','crash'],['echo','blackmoon','lance','crash','echo','lance','blackmoon']];
 const SLASH=[
@@ -43,6 +51,9 @@ export class Run {
  }
  emit(kind,at=this.player,info={}){this.events.push({kind,x:at.x,z:at.z,...info})}
  take(){return this.events.splice(0)}
+ get limits(){return {maxHp:100,maxEnergy:100,defense:0}}
+ technique(kind,combo){return {damageMult:1,poiseMult:1,heal:0,energy:0,range:0,targets:1,art:''}}
+ connect(attack,kind){return}
  get gap(){return dist(this.player,this.boss)}
  get yaw(){return this.mode==='path'?0:angle(this.boss,this.player)}
  get tell(){let b=this.boss;return b.action==='wind'?clamp(b.clock/b.duration):0}
@@ -72,11 +83,13 @@ export class Run {
   let cost=0,action=q;
   if(q==='dodge')cost=22;
   if(q==='parry')cost=9;
-  if(q==='heal'&&(!p.potions||p.hp>=100)){p.window=0;this.emit('unavailable',p,{why:p.hp>=100?'Máu đang đầy':'Không còn bình'});return}
+  if(q==='heal'&&(!p.potions||p.hp>=this.limits.maxHp)){p.window=0;this.emit('unavailable',p,{why:p.hp>=this.limits.maxHp?'Máu đang đầy':'Không còn bình'});return}
   if(q==='cut'||q==='heavy'){
    if(q==='heavy'&&b.action==='stun'&&this.gap<5.3)action='finish';
    let n=p.chain>0?p.combo%3:0;
-   p.attack=action==='finish'?FINISHER:q==='heavy'?HEAVY:SLASH[n];
+   const a=action==='finish'?FINISHER:q==='heavy'?HEAVY:SLASH[n];
+   const gain=this.technique(action,q==='cut'?(n+1):0);
+   p.attack={...a,...gain,power:Math.round(a.power*gain.damageMult),break:Math.round(a.break*gain.poiseMult),reach:a.reach+gain.range};
    cost=p.attack.cost;
   }
   if(p.energy<cost){if(p.window<.018){this.emit('empty');p.window=0}return}
@@ -107,7 +120,7 @@ export class Run {
   const power=Math.round(a.power*(b.action==='recover'&&!finisher?1.13:1));
   b.hp=Math.max(0,b.hp-power);
   this.frost=finisher?.158:heavy?.094:.055;
-  this.emit('hit',b,{power,heavy,finisher,dir:p.dir});
+  this.emit('hit',b,{power,heavy,finisher,dir:p.dir});this.connect(a,p.action);
   if(finisher){this.stats.punish++;b.poise=0;b.action='recover';b.slide=0;b.clock=0;b.duration=.78}
   else if(b.action!=='stun')b.poise=Math.min(100,b.poise+a.break);
   if(b.hp<=0){this.outcome='win';this.emit('win',b);return}
@@ -120,16 +133,16 @@ export class Run {
   const p=this.player,b=this.boss;
   if(!this.contains(c))return;
   if(p.inv>0){
-   if(p.action==='dodge'){this.stats.evades++;p.energy=Math.min(100,p.energy+17);this.frost=.058;this.emit('evade')}
+   if(p.action==='dodge'){this.stats.evades++;p.energy=Math.min(this.limits.maxEnergy,p.energy+17);this.frost=.058;this.emit('evade')}
    return;
   }
   if(!m.red&&p.action==='parry'&&p.clock<=(this.hard?.20:.265)){
-   this.frost=.126;this.stats.parries++;this.emit('counter');p.inv=.27;p.energy=Math.min(100,p.energy+37);this.act('idle',0);
+   this.frost=.126;this.stats.parries++;this.emit('counter');p.inv=.27;p.energy=Math.min(this.limits.maxEnergy,p.energy+37);this.connect(this.technique('parry',0),'parry');this.act('idle',0);
    b.slide=0;b.poise=Math.min(100,b.poise+(this.blessing==='flame'?82:62));
    if(b.poise>=100)this.stagger();else{b.action='recover';b.duration=1.33;b.clock=0}
    return;
   }
-  const dmg=Math.round(m.power*(this.hard?1.32:1));
+  const dmg=Math.round(m.power*(this.hard?1.32:1)*(1-this.limits.defense));
   p.hp=Math.max(0,p.hp-dmg);p.inv=.55;this.act('hurt',.38);p.combo=p.chain=p.window=0;p.kick=angle(b,p);
   this.stats.damage+=dmg;this.frost=.099;this.emit('wound',p,{power:dmg});
   if(p.hp<=0){this.outcome='loss';this.emit('loss')}
@@ -184,7 +197,7 @@ export class Run {
   if(p.action!=='idle'&&p.clock>=p.duration)this.act('idle',0);
   this.start(dx,dz);reduce(p,'window',dt);
   const busy=['cut','heavy','finish'].includes(p.action);
-  if(!p.lock&&!busy)p.energy=Math.min(100,p.energy+dt*(this.hard?26:32));
+  if(!p.lock&&!busy)p.energy=Math.min(this.limits.maxEnergy,p.energy+dt*(this.hard?26:32));
   p.go=Math.min(1,length)*(p.action==='idle'?1:p.action==='heal'?.29:p.action==='parry'?.30:0);
   if(p.go){
    const speed=(this.mode==='path'?5.9:4.94)*p.go;
@@ -198,7 +211,7 @@ export class Run {
   }
   if(p.action==='hurt'){const push=dt*5.9*(1-p.clock/p.duration);this.displace(p,Math.sin(p.kick)*push,Math.cos(p.kick)*push)}
   if(p.action==='heal'&&!p.done&&p.clock>=.49){
-   p.done=true;const amount=Math.min(100-p.hp,45);p.hp+=amount;this.stats.heals++;this.emit('heal',p,{amount});
+   p.done=true;const amount=Math.min(this.limits.maxHp-p.hp,45);p.hp+=amount;this.stats.heals++;this.emit('heal',p,{amount});
   }
   if(busy){
    const a=p.attack;

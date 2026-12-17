@@ -1,0 +1,226 @@
+import {uiIcon} from "./ui-icons.mjs";
+/* Read-only presentation. The expedition owns equip/upgrade legality and persistence. */
+const HTML = (tag, className, content) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (content != null) node.textContent = String(content);
+  return node;
+};
+const pick = (...a) => a.find(v => v !== undefined && v !== null);
+const finite = (x, fallback = 0) => Number.isFinite(Number(x)) ? Number(x) : fallback;
+const materialNames = {
+  ore: 'Quặng trăng', ember: 'Tàn lửa', moonOre: 'Quặng Nguyệt', moon_ore: 'Quặng trăng', ember: 'Tàn lửa',
+  shard: 'Mảnh Chuông', bellShard: 'Mảnh Chuông', bell_shard: 'Mảnh Chuông',
+  essence: 'Nguyệt Tinh', echo: 'Dư Âm', petals: 'Cánh Sen', petal: 'Cánh Sen'
+};
+const labelMaterial = key => materialNames[key] || String(key).replaceAll('_',' ');
+const glyphs = {
+  sword: ['M16 38l4-11L39 8l5-1-1 6-18 19-11 6z','M16 33l15 15M20 40l-7 7'],
+  moon: ['M11 10c12 9 19 9 37 4-4 13-13 20-28 21l-3 8-5 5 2-15C8 27 8 18 11 10z','M18 31c10 1 18-2 22-10M13 46l7-6'],
+  spear: ['M12 46l25-26 3-10 7-3-3 12-7 1','M8 49l4-3M32 24l5 5'],
+  vow: ['M18 33L38 8l9-1-1 9-21 21-11 4z','M16 34l15 13m-11-8l-8 8M37 13l6-4'],
+  bell: ['M17 18l7-9h8l7 9v12l6 9H11l6-9V18z','M23 40c0 4 2 6 5 6s5-2 5-6M17 23h22']
+};
+function weaponGlyph(id, entry, cls = '') {
+  const kind = entry?.style || entry?.kind || (/bell|chuong/i.test(id)?'bell':/moon|nguyet|vong/i.test(id)?'moon':id==='reed'?'spear':id==='vow'?'vow':'sword');
+  const [a,b] = glyphs[kind] || glyphs.sword;
+  const frame = HTML('span', 'gear-glyph '+cls);
+  frame.dataset.kind = kind;frame.setAttribute('aria-hidden','true');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 56 56');svg.setAttribute('fill','none');
+  for(const [i,d] of [a,b].entries()){
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',d);path.setAttribute('stroke','currentColor');
+    path.setAttribute('stroke-width',i?'2':'2.6');path.setAttribute('stroke-linecap','round');
+    path.setAttribute('stroke-linejoin','round');if (!i)path.setAttribute('fill','currentColor'),path.setAttribute('fill-opacity','.11');
+    svg.append(path);
+  }
+  frame.append(svg);
+  return frame;
+}
+function asList(value) {
+  if (Array.isArray(value)) return [...value];
+  if (value && typeof value==='object') return Object.entries(value).map(([id,v]) => typeof v==='object'&&v ? {id,...v} : {id,amount:v});
+  return [];
+}
+function iconButton(title, text, action, extra) {
+  const b=HTML('button','gear-button '+(extra??''),text);
+  b.type='button'; b.title=title; if(action)b.dataset.gearAction=action;
+  return b;
+}
+export class InventoryUI {
+  constructor({onEquip,onUpgrade,onClose}={}) {
+    this.onEquip=onEquip;this.onUpgrade=onUpgrade;this.onClose=onClose;
+    this.selected='';this.forge=false;this.engaged=false;this.view=null;this.lastFocus=null;
+    this.root=HTML('aside','gear-overlay');this.root.hidden=true;this.root.id='inventoryOverlay';
+    this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-labelledby','gearTitle');
+    this.panel=HTML('section','gear-panel');this.root.append(this.panel);
+    (document.getElementById('viewport')||document.body).append(this.root);
+    this.root.addEventListener('click',e=>{
+      if (e.target===this.root){this.requestClose();return;}
+      const b=e.target.closest('[data-gear-action]');if(!b||b.disabled)return;
+      const action=b.dataset.gearAction,id=b.dataset.gearId;
+      if(action==='close')this.requestClose();
+      if(action==='select'){this.selected=id;this.paint(id);return;}
+      if(action==='equip')this.route(this.onEquip,id);
+      if(action==='upgrade')this.route(this.onUpgrade,id);
+    });
+    this.root.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.requestClose();return;}
+      if(e.key!=='Tab')return;
+      const nodes=[...this.panel.querySelectorAll('button:not(:disabled),[tabindex="0"]')];
+      if(!nodes.length)return;
+      const first=nodes[0],last=nodes.at(-1);
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();e.stopPropagation();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();e.stopPropagation();first.focus();}
+      else e.stopPropagation();
+    });
+  }
+  open(view,{forge=false,engaged=false}={}) {
+    this.lastFocus=document.activeElement;this.view=view;this.forge=forge;this.engaged=engaged;
+    this.selected=this.equipped;this.message='';this.root.hidden=false;
+    this.paint();this.root.querySelector('[data-gear-action="close"]')?.focus({preventScroll:true});
+  }
+  update(view,{forge=this.forge,engaged=this.engaged}={}) {
+    this.view=view;this.forge=forge;this.engaged=engaged;
+    if(!this.root.hidden)this.paint(document.activeElement?.dataset?.gearId,document.activeElement?.dataset?.gearAction);
+  }
+  close() {
+    this.root.hidden=true;
+    if(this.lastFocus?.isConnected && !this.root.contains(this.lastFocus))this.lastFocus.focus?.({preventScroll:true});
+  }
+  requestClose(){this.close();this.onClose?.();}
+  route(fn,id) {
+    const result=fn?.(id);
+    if (typeof result==='string')this.message=result;
+    else if (result?.message||result?.reason)this.message=result.message||result.reason;
+    else this.message='';
+    if(!this.root.hidden)this.paint(id);
+  }
+  get equipped(){return pick(this.view?.equippedId,this.view?.equipped?.id,this.view?.equipped,this.view?.weapon?.id,'')}
+  get weaponRows(){return asList(pick(this.view?.weapons,this.view?.inventory?.weapons,[])).filter(o=>o&&o.id)}
+  get materials(){return asList(pick(this.view?.materials,this.view?.resources,this.view?.inventory?.materials,[])).filter(o=>o?.id)}
+  paint(focusId,focusAction='select') {
+    if(!this.view)return;
+    const header=HTML('header','gear-header'), heading=HTML('div','gear-headtext');
+    heading.append(HTML('p','gear-breadcrumb','MỘ TRĂNG · ĐẦM VỌNG'),HTML('h2','gear-title',this.forge?'Lò rèn':'Hành trang'));
+    heading.lastElementChild.id='gearTitle';
+    heading.append(HTML('p','gear-subtitle',this.forge?'Dùng nguyên liệu nhặt được để nâng vũ khí.':'Đổi vũ khí để thay đổi lối đánh và xem quá trình lên cấp.'));
+    const close=iconButton('Đóng hành trang','Đóng','close','gear-secondary');close.prepend(uiIcon('x',{size:14}));close.setAttribute('aria-label','Đóng hành trang');
+    header.append(heading,close);
+    const summary=HTML('section','gear-summary');
+    const grade=HTML('div','gear-level');
+    const v=this.view, level=pick(v.level,v.progress?.level,1);
+    grade.append(HTML('strong','gear-level-title','Cấp '+level));
+    const xp=pick(v.xp,v.xpInLevel,v.progress?.current,0);
+    const next=pick(v.progress?.required,v.xpToNext,v.nextXp);
+    if(finite(next)>0){
+      const meter=HTML('progress','gear-xp');
+      meter.max=finite(next);meter.value=Math.max(0,Math.min(finite(xp),meter.max));meter.setAttribute('aria-label','Kinh nghiệm đến cấp sau');
+      grade.append(meter,HTML('small','gear-muted',meter.value+' / '+meter.max+' XP'));
+    }else grade.append(HTML('small','gear-muted',next===0?'Tối đa · '+finite(pick(v.totalXp,xp))+' XP':finite(xp)+' XP'));
+    const tokens=HTML('div','gear-resources');tokens.setAttribute('aria-label','Nguyên liệu');
+    const mats=this.materials;
+    for (const m of mats) {
+      const chip=HTML('span','gear-chip');chip.append(HTML('span','gear-material',pick(m.name,m.label,labelMaterial(m.id))),HTML('b','gear-count',finite(pick(m.amount,m.count,m.quantity,0))));
+      tokens.append(chip);
+    }
+    if(!mats.length)tokens.append(HTML('span','gear-muted','Chưa có nguyên liệu'));
+    summary.append(grade,tokens);
+
+    const rows=this.weaponRows;
+    const current=rows.find(x=>x.id===this.selected)||rows.find(x=>x.id===this.equipped)||rows[0];
+    this.selected=current?.id||'';
+    const list=HTML('section','gear-list');list.setAttribute('aria-label','Danh sách vũ khí');
+    list.append(HTML('h3','gear-section-title','Vũ khí'));
+    for(const w of rows) {
+      const b=iconButton(w.name||w.label||w.id,'','select','gear-weapon');
+      b.dataset.gearId=w.id;b.setAttribute('aria-pressed',String(w.id===this.selected));
+      const subs=HTML('span','gear-weapon-copy'), main=HTML('span','gear-weapon-title',pick(w.name,w.label,w.id));
+      const tier=finite(pick(w.rank,w.plus,w.level,w.upgradeLevel,0));
+      if(tier>0)main.append(HTML('b','gear-plus',' +'+tier));
+      const detail=pick(w.art?.name,w.artName,typeof w.art==='string'?w.art:undefined,w.className,w.rarityName,'Vũ khí');
+      subs.append(main,HTML('span','gear-muted',w.id===this.equipped?'Đang sử dụng · '+detail:detail));
+      b.append(weaponGlyph(w.id,w),subs);list.append(b);
+    }
+    if(!rows.length)list.append(HTML('p','gear-muted','Chưa có vũ khí.'));
+    const accessories=asList(v.gear), bag=asList(v.items).filter(row=>!mats.some(m=>m.id===row.id));
+    if(accessories.length||bag.length){
+      const more=HTML('details','gear-extras');
+      more.open=this.extrasOpen??!matchMedia('(max-width: 595px)').matches;
+      more.append(HTML('summary','gear-section-title gear-section-minor','Bùa và đồ nhiệm vụ'));
+      more.addEventListener('toggle',()=>{if(more.isConnected)this.extrasOpen=more.open;});
+      const things=HTML('ul','gear-things');
+      for(const item of [...accessories,...bag]){
+        const li=HTML('li','gear-thing');
+        li.append(HTML('strong','',pick(item.name,item.label,item.id)+(finite(item.count)>1?' ×'+item.count:'')));
+        if(item.description)li.append(HTML('small','gear-muted',item.description));
+        things.append(li);
+      }
+      more.append(things);list.append(more);
+    }
+    const page=HTML('section','gear-details');if(current)this.detail(page,current);
+    const grid=HTML('div','gear-grid');grid.append(list,page);
+    const foot=HTML('footer','gear-footer');
+    foot.append(HTML('span','gear-muted',this.engaged?'Thoát giao tranh để đổi hoặc nâng vũ khí.':'Esc hoặc I để đóng'));
+    this.live=HTML('span','gear-feedback',this.message);
+    this.live.setAttribute('role','status');foot.append(this.live);
+    this.panel.replaceChildren(header,summary,grid,foot);
+    if(focusId){
+      const target=[...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId&&b.dataset.gearAction===focusAction&&!b.disabled)
+        || [...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId);
+      target?.focus({preventScroll:true});
+    }
+  }
+  detail(page,w) {
+    const tier=finite(pick(w.rank,w.plus,w.level,w.upgradeLevel,0)), name=pick(w.name,w.label,w.id);
+    const cap=finite(pick(w.cap,w.maxLevel,this.view?.maxUpgrade,10),10);
+    const head=HTML('div','gear-hero'), descr=HTML('div','gear-hero-copy');
+    descr.append(HTML('h3','gear-item-name',name+(tier?' +'+tier:'')));
+    descr.append(HTML('p','gear-muted',pick(w.rarity,w.rarityName,w.className,'Vũ khí')));
+    head.append(weaponGlyph(w.id,w,'gear-glyph-large'),descr);page.append(head);
+    const art=w.art;
+    const artName=pick(art?.name,w.artName,typeof art==='string'?art:undefined);
+    if(artName){
+      const g=HTML('div','gear-art');g.append(HTML('span','gear-label','NGUYỆT THỨC'),HTML('strong','gear-art-name',artName));
+      const desc=pick(art?.description,art?.detail,w.artDescription,w.description);if(desc)g.append(HTML('p','gear-muted',desc));
+      page.append(g);
+    }
+    const metrics=asList(w.stats);
+    if(Number.isFinite(w.attack))metrics.push({id:'attack',label:'Sức đánh',value:w.attack+'%'});
+    if(Number.isFinite(this.view?.stats?.maxHp))metrics.push({id:'maxHp',label:'Máu tối đa',value:this.view.stats.maxHp});
+    if(Number.isFinite(this.view?.stats?.maxEnergy))metrics.push({id:'maxEnergy',label:'Thể lực tối đa',value:this.view.stats.maxEnergy});
+    if(metrics.length){
+      const bar=HTML('dl','gear-metrics');for(const stat of metrics.slice(0,4)){
+        const pair=HTML('div','gear-metric');pair.append(HTML('dt','gear-muted',pick(stat.label,stat.name,stat.id)),HTML('dd','',pick(stat.value,stat.amount,'—')));bar.append(pair);
+      }page.append(bar);
+    }
+    const next=pick(w.nextUpgrade,w.upgrade,w.next,w.cost?{cost:w.cost,canUpgrade:w.canUpgrade}:undefined);
+    const costs=asList(pick(next?.cost,next?.costs,w.upgradeCost,next?.materials)).filter(m=>finite(pick(m.required,m.need,m.cost,m.amount,m.count,m.quantity))>0);
+    const need=HTML('div','gear-cost');
+    if(tier>=cap)need.append(HTML('p','gear-muted','Vũ khí đã đạt cấp nâng tối đa.'));
+    else if(costs.length){
+      need.append(HTML('span','gear-label','NÂNG LÊN +'+(tier+1)));
+      for(const m of costs){
+        const quantity=finite(pick(m.required,m.need,m.cost,m.amount,m.count,m.quantity));
+        const holds=this.materials.find(x=>x.id===m.id);
+        const have=finite(pick(m.owned,m.have,holds?.amount,holds?.count,holds?.quantity,0));
+        const line=HTML('div','gear-cost-line');line.append(HTML('span','',pick(m.name,m.label,labelMaterial(m.id))),HTML('b',have<quantity?'gear-missing':'',have+' / '+quantity));need.append(line);
+      }
+    }
+    if(need.childNodes.length)page.append(need);
+    const actions=HTML('div','gear-actions');
+    const selected=w.id===this.equipped;
+    const equip=iconButton('Cầm vũ khí này',selected?'Đang sử dụng':'Trang bị','equip','gear-secondary');
+    equip.prepend(uiIcon('swords',{size:14}));equip.dataset.gearId=w.id;equip.disabled=selected||this.engaged;actions.append(equip);
+    if(tier<cap&&(costs.length||next)){
+      const up=iconButton('Nâng vũ khí',this.forge?'Nâng lên +'+(tier+1):'Nâng tại lò rèn','upgrade','gear-primary');
+      up.prepend(uiIcon('hammer',{size:14}));up.dataset.gearId=w.id;
+      const affordable=pick(next?.canUpgrade,next?.affordable,w.canUpgrade,true);
+      up.disabled=!this.forge||this.engaged||!affordable;
+      if(up.disabled)up.title=this.engaged?'Chờ giao tranh kết thúc':!this.forge?'Đến lò rèn để nâng':'Chưa đủ nguyên liệu';
+      actions.append(up);
+    }
+    page.append(actions);
+  }
+}

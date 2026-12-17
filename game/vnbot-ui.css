@@ -155,3 +155,5 @@ dt{color:var(--app-link)}
 #cinematic header{display:grid;row-gap:6px;justify-items:center}
 #cinematic #sceneTitle{font:650 clamp(21px,3.4vw,47px)/1.15 var(--app-font);letter-spacing:-.029em;margin:0}
 #cinematic #sceneLine{font:420 clamp(13px,1.4vw,19px)/1.4 var(--app-font);margin:0;max-width:59ch}
+/* Keep world prompts clear of the enemy name and posture meter during combat. */
+#hud:has(#boss:not([hidden])) #interactPrompt{bottom:max(16%,120px)}

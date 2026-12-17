@@ -145,7 +145,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 2vw;text-align:le
 #interactPrompt{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:max-content;max-width:87vw;padding-inline:12px}
 #interactPrompt kbd{font-weight:700}
 #targetDot{position:absolute;transform:translate(-50%,-50%);color:#f9edb6;pointer-events:none;font-size:27px}
-#newJourney:not([hidden]),#journeyMap:not([hidden]),#dialogue:not([hidden]){display:flex;z-index:6}
+#saveConfirm:not([hidden]),#newJourney:not([hidden]),#journeyMap:not([hidden]),#dialogue:not([hidden]){display:flex;z-index:6}
 #journeyMap .map-header{display:flex;justify-content:space-between;gap:20px;align-items:center}
 #journeyMap #mapCanvas{position:relative;display:block;width:min(100%,640px);height:auto;max-height:57vh;margin:5px auto}
 #journeyMap .dialog{margin:auto}
@@ -181,3 +181,31 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 2vw;text-align:le
  #regionBanner{top:2%;padding:2px}
  #interactPrompt{bottom:15%}#sideQuests{margin:4px}
 }
+/* Reforged: journal and a deliberate, mutually exclusive narrative choice. */
+#inventoryToggle{display:none}
+[data-state=play] #inventoryToggle,[data-state=paused] #inventoryToggle{display:inline-block}
+#campChoice:not([hidden]){display:flex;z-index:12}
+#campChoice .dialog{width:min(100%,630px)}
+#choiceBody{min-height:.8rem;margin-bottom:13px}
+#vowOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+#vowOptions button{display:grid;align-content:start;justify-content:stretch;text-align:left;padding:11px 13px;gap:4px;min-height:74px}
+#vowOptions button strong{font-weight:650}
+#vowOptions button span{font-weight:420;font-size:12px;line-height:1.36;color:var(--app-muted)}
+#vowCancel{box-shadow:none}
+#journalDetails{margin:9px 0;border-top:1px solid var(--app-border);padding-top:7px;color:var(--app-ink)}
+#journalDetails summary{cursor:pointer;font-weight:590;padding:4px 0}
+#journal{display:grid;gap:7px;text-align:left;max-height:29vh;overflow:auto}
+#journal article{display:flex;justify-content:space-between;gap:11px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-subtle);padding:6px 8px}
+#journal article p{font-size:12px;line-height:1.4}
+#journal article small{white-space:nowrap;color:var(--app-muted);font-size:11px}
+#journal article[data-state=done] strong{color:var(--app-link)}
+#boon{margin-left:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:68%}
+@media(orientation:portrait){
+ #vowOptions{grid-template-columns:1fr;gap:7px}
+ #vowOptions button{min-height:52px}
+ #vitals .data{min-width:126px}
+ #boon{max-width:67%;font-size:9px}
+}
+
+#saveTools{display:flex;gap:7px;margin-block-start:7px;align-items:center;flex-wrap:wrap}#saveTools .tip-link{margin:0;font-size:11px;line-height:15px;min-height:27px;padding:3px 8px}#saveStatus{font-size:12px;color:#d5e2c0;margin-block-start:5px;max-width:300px}#pauseExport{display:none}[data-state=paused] #pauseExport{display:inline-flex}
+@media(orientation:portrait){#saveTools{display:none}}

@@ -64,7 +64,9 @@ export class Canvas3D{
   // Intersect the camera rays with the painted stone plane. The level
   // camera never rolls; the resulting depth is constant along a scanline.
   const maps=[];
-  const area=scene.userData.regionFloor,floor=scene.userData.floor;
+  const crypt=scene.userData.realm==='crypt';
+  const area=crypt?scene.userData.cryptFloor:scene.userData.regionFloor;
+  const floor=crypt?null:scene.userData.floor;
   if(area)maps.push({...area,y:-.047});
   if(floor)maps.push({pixels:floor,w:1536,h:2304,minX:-12,maxX:12,minZ:-12,maxZ:24,y:0});
   if(maps.length){

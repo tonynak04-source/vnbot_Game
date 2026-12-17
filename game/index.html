@@ -4,23 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#091519">
-<title>Mộ Trăng · VNBot</title>
+<title>Mộ Trăng · Kỷ Nguyên Tàn Nguyệt</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23132125'/%3E%3Cpath d='M20 3Q21 18 37 20Q21 21 20 37Q19 21 3 20Q19 19 20 3Z' fill='%23f3d195'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./vnbot-ui.css">
+<link rel="stylesheet" href="./inventory-ui.css">
 </head>
 <body data-state="menu">
 <main id="viewport">
  <canvas id="sky"></canvas><div id="world"></div><canvas id="fx"></canvas><div id="shade"></div>
  <section id="intro" class="screen">
   <div class="copy">
-   <div class="kicker"><span class="seal">✧</span> VNBOT <i></i> CHƯƠNG I · ĐẦM VỌNG</div>
+   <div class="kicker"><span class="seal">✧</span> VNBOT <i></i> KỶ NGUYÊN TÀN NGUYỆT</div>
    <h1>Mộ Trăng</h1>
    <div class="divider"><i></i>✦<i></i></div>
-   <p class="story">Đêm nay trăng không mọc.<br>Đưa Chưng đi tìm hai ấn, đánh thức Sen.</p>
+   <p class="story">Đêm nay trăng không mọc.<br>Hai ấn mở lăng. Một tiếng chuông gọi đường về.</p>
    <div id="difficulty" class="choice"><button id="normal" aria-pressed="true">Trăng non</button><b>/</b><button id="hard" aria-pressed="false">Trăng máu</button></div>
    <button id="start" class="primary"><span>Vào trận</span><small>ENTER</small><b>⟶</b></button>
    <div id="menuLinks"><button id="continue" hidden>Tiếp tục hành trình</button><button class="tip-link" id="showHelp">Cách chơi</button></div>
+   <div id="saveTools">
+    <button id="importSave" class="tip-link">Nhập bản lưu</button>
+    <button id="exportSave" class="tip-link" hidden>Xuất bản lưu</button>
+    <input type="file" accept=".json,application/json" id="saveFile" hidden>
+   </div><p id="saveStatus" role="status"></p>
   </div>
   <span class="cinema">ĐẦM VỌNG &nbsp; / &nbsp; CANH BA</span>
  </section>
@@ -67,7 +73,7 @@
     <div class="kicker">MỘ TRĂNG</div>
     <h2 id="verdict"></h2><p id="detail"></p><div id="stats"></div>
     <button class="primary" id="resume"></button>
-    <div class="links"><button id="toMenu">Về tựa game</button><button id="stopHelp">Cách chơi</button></div>
+    <div class="links"><button id="toMenu">Về tựa game</button><button id="stopHelp">Cách chơi</button><button id="pauseExport">Xuất bản lưu</button></div>
   </div>
  </section>
  <section id="help" class="screen center" hidden>
@@ -78,7 +84,8 @@
    <dl>
     <dt>WASD · ↑↓←→</dt><dd>Di chuyển, lượn quanh Sen.</dd>
     <dt>E · Tương tác</dt><dd>Nói chuyện, nhặt, mở cửa hoặc nghỉ.</dd>
-    <dt>Tab · Bản đồ</dt><dd>Xem đường, ấn còn thiếu và nhiệm vụ phụ.</dd>
+    <dt>Tab · Bản đồ</dt><dd>Xem đường và nhật ký nhiệm vụ.</dd>
+    <dt>I · Túi đồ</dt><dd>Đổi vũ khí khi an toàn. Đến Lò Chênh để rèn.</dd>
     <dt>Q · Khóa mục tiêu</dt><dd>Bám địch; Z/X xoay góc nhìn khi không khóa.</dd>
     <dt>J · Chém</dt><dd>Giữ để nối ba nhát. Thả để hồi sức.</dd>
     <dt>K · Phản</dt><dd>Nhấn khi đòn vàng lóe trắng. Không giữ.</dd>
@@ -87,6 +94,12 @@
     <dt>R · Bình</dt><dd>Hồi 45 máu. Có thể bị ngắt khi uống.</dd>
    </dl>
    <button class="primary" id="closeHelp">Đã hiểu</button>
+  </div>
+ </section>
+ <section id="saveConfirm" class="screen center" hidden aria-label="Thay bản lưu">
+  <div class="dialog"><div class="kicker">MỘ TRĂNG</div><h2>Dùng bản lưu này?</h2>
+   <p>Bản lưu đang dùng sẽ được thay bằng tệp anh vừa chọn. Có thể xuất bản đang dùng trước để giữ lại.</p>
+   <div class="links"><button id="cancelImport" class="vnbot-button secondary">Giữ bản cũ</button><button id="acceptImport" class="vnbot-button">Dùng bản đã chọn</button></div>
   </div>
  </section>
  <section id="newJourney" class="screen center" hidden aria-label="Bắt đầu hành trình mới">
@@ -99,8 +112,18 @@
   <div class="dialog">
    <header class="map-header"><div><div class="kicker">HÀNH TRÌNH</div><h2>Đầm Vọng</h2></div><button class="vnbot-button secondary" id="mapClose">Đóng</button></header>
    <canvas id="mapCanvas" width="640" height="440" aria-label="Đường đi và nhiệm vụ"></canvas>
-   <div id="sideQuests"><p id="questLantern"></p><p id="questJar"></p></div>
+   <details id="journalDetails"><summary id="journalHeading">Nhật ký</summary><div id="journal" aria-label="Nhật ký hành trình"></div></details>
    <p class="map-legend">♦ Ấn chính · ○ Nhiệm vụ phụ · ✦ Đèn nghỉ · ▲ Vị trí Chưng</p>
+  </div>
+ </section>
+ <section id="campChoice" class="screen center" hidden aria-label="Chọn số phận Chuông Tưởng Niệm">
+  <div class="dialog">
+   <div class="kicker">ĐIỆN CHUÔNG</div><h2 id="choiceTitle">Chuông Tưởng Niệm</h2><p id="choiceBody"></p>
+   <div id="vowOptions">
+    <button id="vowReturn" class="vnbot-button secondary"><strong>Trả chuông</strong><span>Thắp đèn nghỉ, mở cầu tắt và nhận Phù Hộ Bến.</span></button>
+    <button id="vowKeep" class="vnbot-button secondary"><strong>Giữ chuông</strong><span>Nhận Chuông Vỡ. Không có đèn nghỉ và cầu tắt này.</span></button>
+   </div>
+   <button id="vowCancel" class="vnbot-button secondary">Chưa quyết</button>
   </div>
  </section>
  <section id="dialogue" class="screen center" hidden aria-label="Đối thoại">
@@ -111,6 +134,7 @@
   <header><div class="kicker">ĐIỆN HOA · ĐẦM VỌNG</div><h2 id="sceneTitle"></h2><p id="sceneLine"></p></header>
  </section>
  <div id="system">
+  <button id="inventoryToggle" aria-label="Túi đồ" title="Túi đồ (I)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 7h12l3 12H3L6 7zM9 7V5a3 3 0 0 1 6 0v2M9 13h6"/></svg></button>
   <button id="audio" aria-label="Bật tắt âm thanh" title="Âm thanh (M)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wave" d="M15 8q4 4 0 8M18 5q7 7 0 14"/><path class="mute" d="M15 9l6 6M15 15l6-6"/></svg></button>
   <button id="pause" aria-label="Tạm dừng" title="Tạm dừng (Esc)">Ⅱ</button>
  </div>

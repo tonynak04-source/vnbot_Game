@@ -55,16 +55,23 @@ export class Sound{
    case 'cinematic':this.bell(110,.35);this.tone(55,52,2.0,.36,0,'triangle',.21);break;
    case 'shortcut':case 'rest':case 'restore':
     [294,392,587].forEach((f,j)=>this.tone(f,f,1.1,.233,j*.16,'triangle',.043));break;
+   case 'fall-of-sen':this.drum(1.64);this.bell(193,.29);this.tone(72,46,2,.43,0,'sine',.14);break;
+   case 'cross-realm':this.tone(289,59,1.14,.24,0,'sine',.12);this.sweep(1802,.64,.18);break;
+   case 'loot':case 'bell-loot':this.tone(588,589,.35,.16,0,'triangle',.08);break;
+   case 'oath':case 'chime':case 'vow':this.bell(352,.35);this.tone(522,523,.63,.08,.18,'sine',.11);break;
+   case 'major':case 'undertow-phase':this.tone(67,46,1,.44,.011,'triangle',.13);this.drum(.97);break;
+   case 'chapter-boss':this.bell(299,.20);this.bell(561,.12);break;
+   case 'temper':this.sweep(4990,.27,.54);this.tone(621,380,.31,.34);break;
    case 'win':[220,330,440,494,660,880].forEach((f,j)=>this.tone(f,f,2.75,.27,j*.162,'sine',.03));break;
   }
  }
  tick(run){
   const c=this.ctx;if(!c||this.muted||run.outcome||c.currentTime<this.next)return;
-  const n=this.beat++,speed=run.boss.phase===2?.31:.411;
+  const n=this.beat++,deep=run.realm==='crypt',speed=run.boss.phase===2?.31:deep?.48:.411;
   this.next=c.currentTime+speed;
   if(n%8===0){this.tone(55,55,4,.20,0,'sine',.35);this.tone(83,82.5,3,.11,0,'sine',.47)}
   if(run.mode==='battle'&&[0,6,9,12].includes(n%16))this.drum(n%4===0?.41:.205);
   const pattern=[330,0,247,0,220,0,0,165,0,0,220,0,294,0,247,0,165,0,0,330,0,370,440,0,494,0,0,440,0,330,294,0];
-  const f=pattern[n%32];if(f){this.tone(f*1.012,f,1.16,.115,0,'triangle',.019);this.tone(f*2,f*2,1.64,.041,.167)}
+  const f=pattern[n%32]*(deep?.75:1);if(f){this.tone(f*1.012,f,1.16,.115,0,'triangle',.019);this.tone(f*2,f*2,1.64,.041,.167)}
  }
 }
