@@ -62,7 +62,9 @@ export class LateCampaign extends ForestCampaign{
    if(this.late.region===FOREST&&this.realm!=='chuong'){
     const x=chuongRespawn(this.chuong);
     this.chuong=x.state;this.warp(x.warp);
-   }else if(this.late.region===DAM&&this.realm==='chuong'){
+   }else if(this.late.region===DAM&&this.realm==='chuong'&&this.chronicleState.completed.includes(FOREST)){
+    // During NG+, the late ledger stays at Dam until this Forest rite is earned.
+    // Before then, preserve the actual Forest checkpoint from the lower campaign.
     const at=lateSpawn(this.late);this.warp({realm:at?.realm??'surface',...(at??{x:0,z:69.6,dir:Math.PI})});
    }
    this.installLower();
