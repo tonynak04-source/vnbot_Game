@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#091519">
+<title>Mộ Trăng · VNBot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23132125'/%3E%3Cpath d='M20 3Q21 18 37 20Q21 21 20 37Q19 21 3 20Q19 19 20 3Z' fill='%23f3d195'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-state="menu">
+<main id="viewport">
+ <canvas id="sky"></canvas><div id="world"></div><canvas id="fx"></canvas><div id="shade"></div>
+ <section id="intro" class="screen">
+  <div class="copy">
+   <div class="kicker"><span class="seal">✧</span> VNBOT <i></i> MỘT KHÚC DẠ HÀNH</div>
+   <h1>Mộ Trăng</h1>
+   <div class="divider"><i></i>✦<i></i></div>
+   <p class="story">Đêm nay trăng không mọc.<br>Đưa Chưng qua cầu, đánh thức Sen.</p>
+   <div id="difficulty" class="choice"><button id="normal" aria-pressed="true">Trăng non</button><b>/</b><button id="hard" aria-pressed="false">Trăng máu</button></div>
+   <button id="start" class="primary"><span>Vào trận</span><small>ENTER</small><b>⟶</b></button>
+   <button class="tip-link" id="showHelp">Cách chơi</button>
+  </div>
+  <span class="cinema">ĐẦM SEN &nbsp; / &nbsp; CANH BA</span>
+ </section>
+ <section id="hud">
+  <div id="vitals">
+   <div class="charm"><span>✦</span></div>
+   <div class="data"><div class="line"><b>CHƯNG</b><span id="hpText">100</span></div>
+    <div class="bar"><i id="bleed"></i><i id="hp"></i></div>
+    <div class="bar thin"><i id="energy"></i></div>
+    <div class="line status"><span id="flasks">2 bình ngọc</span><span id="boon"></span></div>
+   </div>
+  </div>
+  <div id="crossing">
+   <h2>Cầu Hồi Nguyệt</h2><p id="guide">Đi tới để chọn ấn</p>
+   <div id="gifts"><span>← Ấn Lá · Thêm 1 bình</span><span>Ấn Lửa · Phản mạnh →</span></div>
+  </div>
+  <div id="boss" hidden>
+   <div id="enemyName"><em>✦</em> <span>Sen, Người Giữ Đầm</span> <em>✦</em></div>
+   <div class="bar enemy"><i id="bossGhost"></i><i id="bossHp"></i></div>
+   <div class="bar posture"><i id="poise"></i></div>
+  </div>
+  <div id="warning" hidden><b></b><span></span></div>
+  <div id="notice" role="status"></div>
+  <div id="keys"><span>WASD <i>Di chuyển</i></span><span>J <i>Chém</i></span><span>K <i>Phản</i></span><span>L <i>Bổ</i></span><span>Space <i>Né</i></span><span>R <i>Uống</i></span></div>
+  <div id="touch">
+   <div id="joystick"><div></div></div>
+   <div id="actions">
+    <button data-command="cut">Chém</button><button data-command="parry">Phản</button>
+    <button data-command="heavy">Bổ</button><button data-command="dodge">Né</button><button data-command="heal">Bình</button>
+   </div>
+  </div>
+ </section>
+ <section id="stop" class="screen center">
+  <div class="dialog">
+    <div class="kicker">MỘ TRĂNG</div>
+    <h2 id="verdict"></h2><p id="detail"></p><div id="stats"></div>
+    <button class="primary" id="resume"></button>
+    <div class="links"><button id="toMenu">Về tựa game</button><button id="stopHelp">Cách chơi</button></div>
+  </div>
+ </section>
+ <section id="help" class="screen center" hidden>
+  <div class="dialog">
+   <div class="kicker">VNBOT &nbsp; / &nbsp; MỘ TRĂNG</div>
+   <h2>Đọc đòn của Sen</h2>
+   <p>Chưng tự hướng kiếm về Sen. Đi ngang để thoát vùng sáng, hoặc đợi ánh chớp rồi né xuyên qua đòn.</p>
+   <dl>
+    <dt>WASD · ↑↓←→</dt><dd>Di chuyển, lượn quanh Sen.</dd>
+    <dt>J · Chém</dt><dd>Giữ để nối ba nhát. Thả để hồi sức.</dd>
+    <dt>K · Phản</dt><dd>Nhấn khi đòn vàng lóe trắng. Không giữ.</dd>
+    <dt>Space · Né</dt><dd>Lăn theo hướng di chuyển. Đòn đỏ không phản được.</dd>
+    <dt>L · Bổ</dt><dd>Đánh nặng để phá thế. Khi Sen khuỵu, áp sát rồi nhấn L kết liễu.</dd>
+    <dt>R · Bình</dt><dd>Hồi 45 máu. Có thể bị ngắt khi uống.</dd>
+   </dl>
+   <button class="primary" id="closeHelp">Đã hiểu</button>
+  </div>
+ </section>
+ <div id="system">
+  <button id="audio" aria-label="Bật tắt âm thanh" title="Âm thanh (M)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="wave" d="M15 8q4 4 0 8M18 5q7 7 0 14"/><path class="mute" d="M15 9l6 6M15 15l6-6"/></svg></button>
+  <button id="pause" aria-label="Tạm dừng" title="Tạm dừng (Esc)">Ⅱ</button>
+ </div>
+ <div id="inspect" hidden><small>VNBOT &nbsp; / &nbsp; MỘ TRĂNG</small><p>Chưng &nbsp; · &nbsp; Sen</p><span id="degrees"></span></div>
+ <noscript>Để chơi Mộ Trăng, hãy bật JavaScript trong trình duyệt.</noscript>
+</main>
+<script type="module" src="./main.mjs"></script>
+</body></html>

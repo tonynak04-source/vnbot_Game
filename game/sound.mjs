@@ -1,0 +1,63 @@
+// Original real-time score: pentatonic plucks, drum membrane, resonant bronze.
+export class Sound{
+ constructor(){this.muted=false;this.beat=0;this.next=0}
+ start(){
+  if(!this.ctx){
+   try{
+    const c=this.ctx=new AudioContext(),main=this.main=c.createGain();
+    const compressor=c.createDynamicsCompressor();main.connect(compressor);compressor.connect(c.destination);
+    main.gain.value=this.muted?0:.30;
+    this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate);
+    const a=this.noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1;
+   }catch{this.ctx=null;return}
+  }
+  if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
+ }
+ toggle(){this.muted=!this.muted;this.start();if(this.ctx)this.main.gain.setTargetAtTime(this.muted?0:.30,this.ctx.currentTime,.035)}
+ tone(f,end,len,amp,offset=0,type='sine',attack=.006){
+  const c=this.ctx;if(this.muted||!c)return;
+  const t=c.currentTime+offset,o=c.createOscillator(),v=c.createGain();o.type=type;
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
+  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(amp,t+attack);v.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(v);v.connect(this.main);o.start(t);o.stop(t+len+.02);
+ }
+ sweep(f,len,amp){
+  const c=this.ctx;if(this.muted||!c)return;
+  const t=c.currentTime,b=c.createBufferSource(),fl=c.createBiquadFilter(),v=c.createGain();
+  b.buffer=this.noise;fl.type='bandpass';fl.Q.value=.81;
+  fl.frequency.setValueAtTime(f,t);fl.frequency.exponentialRampToValueAtTime(f*.18,t+len);
+  v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(amp,t+.014);v.gain.exponentialRampToValueAtTime(.0001,t+len);
+  b.connect(fl);fl.connect(v);v.connect(this.main);b.start(t);b.stop(t+len);
+ }
+ drum(strength=1){this.tone(148,37,.48,.82*strength);this.tone(81,38,.77,.36*strength);this.sweep(1550,.18,.38*strength)}
+ bell(f,a=.28){
+  for(const [r,k] of [[1,1],[2.022,.53],[2.83,.18],[4.32,.08]])this.tone(f*r,f*r*.997,1.53/k**.15,a*k);
+ }
+ event(e){
+  switch(e.kind){
+   case 'wind':this.tone(64,e.id==='bloom'?244:122,.98,.15,0,'triangle',.34);break;
+   case 'cue':if(e.red)this.tone(253,80,.26,.34,0,'triangle');else this.bell(836,.31);break;
+   case 'slash':this.sweep(e.action==='cut'?5400:3050,.26,.69);break;
+   case 'impact':this.drum(.87);this.sweep(3390,.29,.65);break;
+   case 'hit':this.drum(e.finisher?1.5:e.heavy?1.02:.68);this.tone(474,64,.13,.43,0,'triangle');this.sweep(4260,.13,.62);break;
+   case 'dodge':this.sweep(2400,.37,.42);break;
+   case 'wound':this.drum(1.15);this.tone(311,33,.56,.29,0,'sawtooth');break;
+   case 'guard':this.tone(580,677,.12,.11);break;
+   case 'counter':case 'break':this.bell(663,.41);this.bell(991,.20);this.sweep(6100,.13,.84);break;
+   case 'evade':this.tone(278,732,.41,.31);break;
+   case 'heal':case 'bless':this.bell(497);this.tone(740,744,.62,.18,.14);break;
+   case 'enter':case 'phase':this.drum(1.45);this.bell(e.kind==='phase'?110:164,.44);break;
+   case 'loss':this.bell(73,.49);this.tone(110,41,2,.38);break;
+   case 'win':[220,330,440,494,660,880].forEach((f,j)=>this.tone(f,f,2.75,.27,j*.162,'sine',.03));break;
+  }
+ }
+ tick(run){
+  const c=this.ctx;if(!c||this.muted||run.outcome||c.currentTime<this.next)return;
+  const n=this.beat++,speed=run.boss.phase===2?.31:.411;
+  this.next=c.currentTime+speed;
+  if(n%8===0){this.tone(55,55,4,.20,0,'sine',.35);this.tone(83,82.5,3,.11,0,'sine',.47)}
+  if(run.mode==='battle'&&[0,6,9,12].includes(n%16))this.drum(n%4===0?.41:.205);
+  const pattern=[330,0,247,0,220,0,0,165,0,0,220,0,294,0,247,0,165,0,0,330,0,370,440,0,494,0,0,440,0,330,294,0];
+  const f=pattern[n%32];if(f){this.tone(f*1.012,f,1.16,.115,0,'triangle',.019);this.tone(f*2,f*2,1.64,.041,.167)}
+ }
+}
