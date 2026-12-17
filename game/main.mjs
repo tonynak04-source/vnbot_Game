@@ -1,6 +1,7 @@
 import {decorateGameControls} from './ui-icons.mjs';
 import {STEP,MOVES,clamp,dist} from './combat.mjs';
-import {ForestCampaign as Campaign, Profile, LegacyProfile} from './forest-campaign.mjs';
+import {LateCampaign as Campaign, Profile, LegacyProfile} from './late-campaign.mjs';
+import {lateScene} from './late-world.mjs';
 import {chuongHint,chuongQuests} from './chuong-world.mjs';
 import {layerLabel} from './forest-navigation.mjs';
 import {questLog,routeHint,lines as story} from './campaign-content.mjs';
@@ -18,19 +19,61 @@ document.body.classList.toggle('touch',touch);
 const stage=new Stage($('world'),$('sky'),$('fx')),sound=new Sound();
 const keymap={KeyJ:'cut',KeyK:'parry',KeyL:'heavy',Space:'dodge',ShiftLeft:'dodge',ShiftRight:'dodge',KeyR:'heal'};
 const held=new Set(),touches=new Map();
-let saved=load(),hard=!!saved?.hard,run=new Campaign(hard),state='menu',time=0,acc=0,last=performance.now();
+let activeSlot=readSlot(),saved=load(),hard=!!saved?.hard,run=new Campaign(hard),state='menu',time=0,acc=0,last=performance.now();
 let stop=0,toastTime=0,bannerTime=0,lastMap=0,joyX=0,joyZ=0,stick=null,talk=null,returnState='play';
 let beforeInventory='play',importDraft=null,merchantOpen=false;
 const inventory=new InventoryUI({
- onEquip(id){const out=run.equip(id);refreshInventory();return {message:out.text}},
- onUpgrade(id){const out=run.temper(id);refreshInventory(true);return {message:out.text}},
- onBuy(id){const out=run.buy(id);refreshInventory(false);return {message:out.text}},
+ onEquip(id){const out=run.equip(id);refreshInventory();return inventoryResult(out)},
+ onUpgrade(id){const out=run.temper(id);refreshInventory(true);return inventoryResult(out)},
+ onBuy(id){const out=run.buy(id);refreshInventory(false);return inventoryResult(out)},
+ onAllocate(id){const out=run.allocate(id);refreshInventory();return inventoryResult(out)},
+ onCraft(id){const out=run.craft(id);refreshInventory();return inventoryResult(out)},
+ onEquipSlot(id,slot){const out=run.equip(id,slot);refreshInventory();return inventoryResult(out)},
+ onArt(weapon,id){const out=run.setArt(weapon,id);refreshInventory();return inventoryResult(out)},
+ onSummon(id){const out=run.setSummon(id);refreshInventory();return inventoryResult(out)},
  onClose(){inventory.close();merchantOpen=false;screen(beforeInventory)},
 });
+const slotsName=()=>Profile+'.journeys';
+const selectedName=()=>Profile+'.selected';
+function slotRows(){
+ try{
+  const a=JSON.parse(localStorage.getItem(Profile+'.journeys')??'[]');
+  return Array.isArray(a)?a.filter(x=>typeof x?.id==='string'&&x.id.startsWith(Profile+'.ng.')&&Number.isInteger(x.cycle)).slice(-8):[];
+ }catch{return []}
+}
+function readSlot(){
+ try{
+  const id=localStorage.getItem(Profile+'.selected');
+  return id&&slotRows().some(x=>x.id===id)&&localStorage.getItem(id)?id:Profile;
+ }catch{return Profile}
+}
+function syncSlotMenu(){
+ const s=$('journeySlot'),rows=slotRows();
+ $('slotControl').hidden=!rows.length;
+ if(!rows.length)return;
+ const entries=[{id:Profile,cycle:1},...rows];
+ s.replaceChildren(...entries.map((r,i)=>{
+  const o=document.createElement('option');o.value=r.id;o.textContent=r.cycle===1?'Lượt gốc':'Tàn Nguyệt +'+(r.cycle-1)+' · Ô '+i;return o;
+ }));
+ s.value=activeSlot;
+}
+function writeCycle(e){
+ // Store and verify the new slot before switching. The old slot stays intact.
+ const id=Profile+'.ng.'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+ try{
+  const packet=JSON.stringify(e.bundle),rows=[...slotRows(),{id,cycle:e.cycle}];
+  localStorage.setItem(id,packet);
+  if(localStorage.getItem(id)!==packet)throw Error('Bản lưu mới chưa được ghi');
+  localStorage.setItem(slotsName(),JSON.stringify(rows));localStorage.setItem(selectedName(),id);
+ }catch{notice('Không ghi được ô mới. Lượt cũ vẫn còn.',2.8);return;}
+ activeSlot=id;saved=e.bundle;
+ start(false,true);syncSlotMenu();notice('Tàn Nguyệt +'+(e.cycle-1)+' · Ô lưu mới; lượt gốc còn nguyên',2.8);
+}
 function load(){
  try{
-  const fresh=JSON.parse(localStorage.getItem(Profile));
+  const fresh=JSON.parse(localStorage.getItem(activeSlot));
   if(fresh?.profile&&typeof fresh.profile==='object')return fresh;
+  if(activeSlot!==Profile)return null;
   const legacy=JSON.parse(localStorage.getItem(LegacyProfile));
   return legacy?.profile&&typeof legacy.profile==='object'?{...legacy,legacy:true}:null;
  }catch{return null}
@@ -39,17 +82,22 @@ function pendingForest(){
  const q=saved?.profile;
  return !!(q?.win===true&&q?.senFallen&&q?.cryptCleared&&!q.forestStarted&&!q.chuong?.win&&q.forestTravel!=='field');
 }
-function continueLabel(){text($('continue'),pendingForest()?'Đi Rừng Chuông Mù':'Tiếp tục hành trình');}
+function pendingLate(){
+ const q=saved?.profile;
+ const cycle=q?.lateLedger?.records?.at(-1)?.r?.cycle??1;const next=!!(q?.lateLedger?.records?.at(-1)?.r?.event==='ng-plus');
+ return !!(q?.chuong?.win&&!q.lateLedger?.records?.some(a=>a.r?.cycle===(next?cycle+1:cycle)&&a.r?.event==='cross'&&a.r.value==='forest-city'));
+}
+function continueLabel(){text($('continue'),pendingForest()?'Đi Rừng Chuông Mù':pendingLate()?'Đi Kinh Thành Tro':'Tiếp tục hành trình');}
 function continueJourney(){
- const first=pendingForest();
+ const first=pendingForest(),later=pendingLate();
  start(false,true);
- if(first&&run.continueForest()){stage.reset();screen('play');drawUI();}
+ if(first&&run.continueForest()||later&&run.continueLate()){stage.reset();screen('play');drawUI();}
 }
 function persist(s){
  const profile=s.profile;
  if(!profile)return;
  saved=s;
- try{localStorage.setItem(Profile,JSON.stringify(s))}catch{}
+ try{localStorage.setItem(activeSlot,JSON.stringify(s))}catch{}
  $('continue').hidden=false;$('exportSave').hidden=false;continueLabel();
 }
 function screen(name){
@@ -70,41 +118,42 @@ function start(retry=false,continueSave=false){
  sound.start();sound.bell(165);
  if(continueSave&&saved){hard=!!saved.hard;run=new Campaign(hard,saved.profile,saved.rpg,{legacy:!!saved.legacy})}
  else if(retry)run=run.restart();
- else{run=new Campaign(hard);saved=null;try{localStorage.removeItem(Profile);localStorage.setItem(Profile,JSON.stringify(run.save()))}catch{}}
+ else{run=new Campaign(hard);saved=null;try{localStorage.removeItem(activeSlot);localStorage.setItem(activeSlot,JSON.stringify(run.save()))}catch{}}
  selectDifficulty(hard);
  $('continue').hidden=$('exportSave').hidden=!saved;
  stage.reset();screen('play');stop=toastTime=bannerTime=0;
  $('cinematic').hidden=$('dialogue').hidden=$('journeyMap').hidden=$('campChoice').hidden=true;
  inventory.close();merchantOpen=false;
  if(retry)notice(run.recoveryName?'Đã về '+run.recoveryName:run.mode==='battle'?'Đã về chân Điện Hoa':run.realm==='crypt'?(run.profile.checkpoint==='bellRest'?'Đã về đèn Điện Chuông':'Đã về Bậc Nước'):run.profile.checkpoint==='north'?'Đã về đèn chân lăng':'Đã về đèn gần nhất',1.33);
- if(continueSave&&run.profile.win)notice(run.realm==='chuong'?layerLabel[run.chuong.layer]:'Trăng đã trở về · Đầm Vọng',2.5);
+ if(continueSave&&run.profile.win)notice(run.realm==='late'?lateScene(run.late).name:run.realm==='chuong'?layerLabel[run.chuong.layer]:'Trăng đã trở về · Đầm Vọng',2.5);
  drawUI();
 }
 function finish(mode){
- const end=mode==='win',s=run.stats,second=run.chapter===2;
+ const end=mode==='win',s=run.stats,second=run.chapter===2,final=run.lateWin;
  screen(mode);
- $('verdict').textContent=end?second?'Đình Rỗng yên tiếng':'Đầm Vọng yên tiếng':'Chưng gục ngã';
- $('detail').textContent=end?second?'Chưng nhặt mảnh trăng dưới mái đình. Bên kia bờ tro, những mái nhà sắp hiện.':story('ending',{...run.profile,realm:run.realm})[0]||'Mặt đầm đã yên. Bên kia rừng, có tiếng chuông.':run.mode==='world'
+ $('stop').dataset.ending=final?.id??'';
+ $('verdict').textContent=end?final?.title??(second?'Đình Rỗng yên tiếng':'Đầm Vọng yên tiếng'):'Chưng gục ngã';
+ $('detail').textContent=end?final?.lines?.join(' ')??(second?'Chưng nhặt mảnh trăng dưới mái đình. Bên kia bờ tro, những mái nhà sắp hiện.':story('ending',{...run.profile,realm:run.realm})[0]||'Mặt đầm đã yên. Bên kia rừng, có tiếng chuông.'):run.mode==='world'
   ?'Các ấn đã lấy và nhiệm vụ vẫn được giữ. Trở lại từ đèn nghỉ gần nhất.'
   :(run.sen.phase===2?'Tránh xa vòng đỏ. Riêng Nguyệt thực để chừa một vòng an toàn sát Sen.':'Đợi đòn vàng lóe trắng rồi nhấn Phản. Giữ thể lực để né.');
  $('stats').textContent=end?[
-  (second?chuongQuests(run.chuong):questLog({...run.profile,realm:run.realm},run.view)).filter(k=>k.status==='done').length+' việc đã làm',
+  (final?run.journal??[]:second?chuongQuests(run.chuong):questLog({...run.profile,realm:run.realm},run.view)).filter(k=>k.status==='done').length+' việc đã làm',
   s.parries+' lần phản',s.evades+' lần né sát',
-  second?'Mảnh trăng thứ hai':'Chương sau: Rừng Chuông Mù'
+  final?final.keepsake?.name??'Dấu ấn kết thúc':second?'Đường mở sang Kinh Thành Tro':'Chương sau: Rừng Chuông Mù'
  ].join('  ·  '):'Đã giữ '+run.profile.seals.length+'/2 ấn';
  const here=run.recoveryName|| (run.mode==='battle'?'chân Điện Hoa':run.realm==='crypt'?(run.profile.checkpoint==='bellRest'?'đèn Điện Chuông':'Bậc Nước'):run.profile.checkpoint==='north'?'đèn chân lăng':'đèn gần nhất');
- $('resume').textContent=(end?second?'Trở về tựa game':'Đi Rừng Chuông Mù':'Thử lại tại '+here)+(touch?'':' · Enter');
+ $('resume').textContent=(end?final?'Tiếp tục khám phá':second?'Đi Kinh Thành Tro':'Đi Rừng Chuông Mù':'Thử lại tại '+here)+(touch?'':' · Enter');
 }
 function pause(){
  if(state!=='play'||run.outcome||run.inCinematic)return;
- screen('paused');$('verdict').textContent='Tạm dừng';$('detail').textContent='Thở một nhịp rồi trở lại đầm sen.';
+ screen('paused');$('stop').dataset.ending='';$('verdict').textContent='Tạm dừng';$('detail').textContent='Thở một nhịp rồi trở lại đầm sen.';
  $('stats').textContent='';$('resume').textContent='Tiếp tục';
 }
-function backToMenu(){run=new Campaign(hard);stage.reset();screen('menu');$('continue').hidden=$('exportSave').hidden=!saved;selectDifficulty(hard)}
+function backToMenu(){run=new Campaign(hard);stage.reset();screen('menu');$('continue').hidden=$('exportSave').hidden=!saved;selectDifficulty(hard);syncSlotMenu()}
 function resume(){
  if(state==='paused')screen('play');
  else if(state==='win'){
-  if(run.chapter===1&&run.continueForest()){
+  if(run.lateWin&&run.resumeJourney()||run.chapter===2&&run.continueLate()||run.chapter===1&&run.continueForest()){
    stage.reset();screen('play');stop=0;drawUI();
   }else backToMenu();
  }else if(state==='menu'&&saved)continueJourney();else if(state==='menu'||state==='loss')start(state==='loss');
@@ -127,7 +176,7 @@ function showTalk(e){
  talk={speaker:e.speaker,lines:e.lines,i:0};screen('dialogue');$('dialogue').hidden=false;paintTalk();
 }
 function paintTalk(){
- text($('dialogue').querySelector('.kicker'),run.realm==='chuong'?layerLabel[run.chuong.layer].toLocaleUpperCase('vi'):'ĐẦM VỌNG');
+ text($('dialogue').querySelector('.kicker'),run.realm==='late'?lateScene(run.late).name.toLocaleUpperCase('vi'):run.realm==='chuong'?layerLabel[run.chuong.layer].toLocaleUpperCase('vi'):'ĐẦM VỌNG');
  text($('speaker'),talk.speaker);text($('dialogueLine'),talk.lines[talk.i]);
  text($('dialogueNext'),talk.i===talk.lines.length-1?'Đã hiểu':'Tiếp');
 }
@@ -138,19 +187,23 @@ function nextTalk(){
  talk=null;$('dialogue').hidden=true;screen('play');
  if(forge)openInventory(true);
 }
+function inventoryResult(out){
+ if(out.ok)persist(run.save()); // inventory blocks frame updates; persist successful actions now
+ return {message:out.text};
+}
 function refreshInventory(forge=run.atForge){
- inventory.update(run.view,{forge:!merchantOpen&&!!forge&&run.atForge,shop:merchantOpen&&run.atMerchant,engaged:run.engaged||!run.isWorld});
+ inventory.update(merchantOpen?run.shopView:run.view,{forge:!merchantOpen&&!!forge&&run.atForge,shop:merchantOpen&&run.atMerchant,engaged:run.engaged||!run.isWorld});
 }
 function openInventory(forge=false,shop=false){
  if(!['play','paused'].includes(state)||run.inCinematic)return;
  beforeInventory=state;merchantOpen=shop&&run.atMerchant;
- screen('inventory');inventory.open(run.view,{forge:!merchantOpen&&(forge||run.atForge),shop:merchantOpen,engaged:run.engaged||!run.isWorld});
+ screen('inventory');inventory.open(merchantOpen?run.shopView:run.view,{forge:!merchantOpen&&(forge||run.atForge),shop:merchantOpen,engaged:run.engaged||!run.isWorld});
 }
 function closeInventory(){inventory.close();merchantOpen=false;screen(beforeInventory)}
 function showChoice(e){
  $('choiceTitle').textContent=e.title;$('choiceBody').textContent=e.lines.join(' ');
  const choices=Array.isArray(e.options)?e.options:null,root=$('forestOptions');
- $('campChoice').querySelector('.kicker').textContent=choices?'RỪNG CHUÔNG MÙ':'ĐIỆN CHUÔNG';
+ $('campChoice').querySelector('.kicker').textContent=choices?(run.realm==='late'?lateScene(run.late).name.toLocaleUpperCase('vi'):'RỪNG CHUÔNG MÙ'):'ĐIỆN CHUÔNG';
  $('vowOptions').hidden=!!choices;root.hidden=!choices;
  root.replaceChildren(...(choices??[]).map((o,i)=>{
   const button=document.createElement('button'),key=document.createElement('kbd'),caption=document.createElement('strong');
@@ -163,6 +216,7 @@ function showChoice(e){
 }
 function chooseVow(key){
  $('campChoice').hidden=true;screen('play');
+ if(run.lateChoice){run.chooseLate(key);return}
  if(run.forestChoice){run.chooseForest(key);return}
  if(key)run.command('choice-'+key);else run.cancelChoice();
 }
@@ -198,6 +252,13 @@ $('start').onclick=()=>{
 };
 $('keepJourney').onclick=()=>{$('newJourney').hidden=true};
 $('confirmJourney').onclick=()=>{$('newJourney').hidden=true;start()};$('continue').onclick=continueJourney;$('resume').onclick=resume;
+$('journeySlot').onchange=()=>{
+ const id=$('journeySlot').value;
+ if(id!==Profile&&!slotRows().some(x=>x.id===id))return;
+ activeSlot=id;
+ try{localStorage.setItem(selectedName(),id);}catch{}
+ saved=load();$('continue').hidden=$('exportSave').hidden=!saved;selectDifficulty(saved?.hard??hard);
+};
 $('pause').onclick=pause;$('audio').onclick=mute;
 $('showHelp').onclick=$('stopHelp').onclick=showHelp;$('closeHelp').onclick=closeHelp;
 $('toMenu').onclick=backToMenu;
@@ -218,8 +279,8 @@ function keydown(e){
  if(state==='inventory'){if(['Escape','KeyI'].includes(k)){e.preventDefault();closeInventory()}return}
  if(state==='choice'){
   if(k==='Escape'){e.preventDefault();chooseVow('');return}
-  if(/^Digit[1-6]$/.test(k)&&run.forestChoice){
-   const id=run.forestChoice.options[Number(k.at(-1))-1]?.id;if(id){e.preventDefault();chooseVow(id);}
+  if(/^Digit[1-6]$/.test(k)&&(run.lateChoice||run.forestChoice)){
+   const id=(run.lateChoice??run.forestChoice).options[Number(k.at(-1))-1]?.id;if(id){e.preventDefault();chooseVow(id);}
   }
   return;
  }
@@ -242,8 +303,8 @@ function keydown(e){
  if(run.inCinematic&&state==='play'){
   if(['Enter','Escape','Space','KeyE'].includes(k)){e.preventDefault();skipIntro()}return;
  }
- if(k==='KeyT'&&state==='play'&&run.realm==='chuong'){e.preventDefault();run.command('summon');return}
- if((k==='Tab'||k==='KeyT'&&run.realm!=='chuong')&&['play','paused'].includes(state)){e.preventDefault();openMap();return}
+ if(k==='KeyT'&&state==='play'&&['chuong','late'].includes(run.realm)){e.preventDefault();run.command('summon');return}
+ if((k==='Tab'||k==='KeyT'&&!['chuong','late'].includes(run.realm))&&['play','paused'].includes(state)){e.preventDefault();openMap();return}
  if(k==='KeyH'||k==='Slash'){showHelp();return}
  if(k==='Escape'){e.preventDefault();if(state==='paused')resume();else pause();return}
  if(state!=='play'){
@@ -315,8 +376,11 @@ function consume(){
    case 'cross-layer':clearKeys();notice(layerLabel[e.layer],1.55);break;
    case 'memory':case 'ring':case 'reveal':case 'choice-made':case 'judgement':case 'rescue':case 'alarm':
     if(e.name)notice(e.name,2.36);break;
-   case 'forest-phase':notice(e.name,1.92);break;
-   case 'summon':notice('Nón Khuyết hộ chiến · '+e.seconds+' giây',1.66);break;
+   case 'forest-phase':case 'late-phase':notice(e.name,1.92);break;
+   case 'cross-late':clearKeys();notice(e.arrival,1.8);break;
+   case 'ending':notice(e.title,2.5);break;
+   case 'new-cycle-ready':writeCycle(e);break;
+   case 'summon':notice(e.name+' · '+e.seconds+' giây',1.66);break;
    case 'bell-loot':notice('Đã nhặt Chuông Tưởng Niệm',1.6);break;
    case 'choice':showChoice(e);break;
    case 'vow':notice(e.decision==='return'?'Đèn Điện Chuông và Cầu Ký đã sáng':'Đã nhận Chuông Vỡ · Trang bị trong Túi đồ',2.3);break;
@@ -334,7 +398,10 @@ function consume(){
    case 'lock':notice('Khóa mục tiêu · '+e.name,.86);break;
    case 'emptyLock':notice('Không có địch gần để khóa',.77);break;
    case 'free':notice('Đã mở khóa mục tiêu',.69);break;
-   case 'region':bannerTime=2.32;text($('regionBanner').querySelector('small'),run.realm==='chuong'?'RỪNG CHUÔNG MÙ':run.realm==='crypt'?'HẬU LĂNG':'ĐẦM VỌNG');text($('regionBanner').querySelector('h2'),e.name);break;
+   case 'region':
+    bannerTime=2.32;
+    text($('regionBanner').querySelector('small'),run.realm==='late'?lateScene(run.late).name.toLocaleUpperCase('vi'):run.realm==='chuong'?'RỪNG CHUÔNG MÙ':run.realm==='crypt'?'HẬU LĂNG':'ĐẦM VỌNG');
+    text($('regionBanner').querySelector('h2'),e.name);break;
    case 'save':persist(e.save);break;
    case 'dialogue':showTalk(e);break;
    case 'cinematic':clearKeys();$('cinematic').hidden=false;break;
@@ -351,8 +418,8 @@ function paintMap(full=false){
  drawMap($(full?'mapCanvas':'minimap'),run,full,stage.yaw);
  if(!full)return;
  const forest=run.realm==='chuong';
- const list=forest?chuongQuests(run.chuong):questLog({...run.profile,realm:run.realm},run.view),root=$('journal');
- text($('journeyMap').querySelector('h2'),forest?layerLabel[run.chuong.layer]:run.realm==='crypt'?'Hậu Lăng':'Đầm Vọng');
+ const list=run.journal??(forest?chuongQuests(run.chuong):questLog({...run.profile,realm:run.realm},run.view)),root=$('journal');
+ text($('journeyMap').querySelector('h2'),run.realm==='late'?lateScene(run.late).name:forest?layerLabel[run.chuong.layer]:run.realm==='crypt'?'Hậu Lăng':'Đầm Vọng');
  const complete=list.filter(k=>k.status==='done').length;
  text($('journalHeading'),'Nhật ký · '+complete+'/'+list.length);
  const cards=list.filter(e=>e.status!=='hidden').map(e=>{
@@ -381,13 +448,14 @@ function drawUI(){
   $('interactPrompt').firstElementChild.hidden=touch;
   text($('interactPrompt').lastElementChild,items.kind==='lantern'||items.kind==='jar'?'Nhặt '+items.name:items.name);
  }
- const forest=run.realm==='chuong';
- document.body.dataset.realm=run.realm;
- text($('missionText'),forest?chuongHint(run.chuong):run.chuong?.mask==='shatter'&&run.realm==='surface'&&run.haunts.length<2?'Tiếng oan theo về đầm · '+run.haunts.length+'/2 dấu đã yên':run.chuong?.available&&run.realm==='crypt'?'Lối Rừng Chuông Mù ở phía đông Giếng Triều':routeHint({...q,realm:run.realm}));
+ const forest=run.realm==='chuong',late=run.realm==='late';
+ document.body.dataset.realm=run.realm;document.body.dataset.region=run.late?.region??'dam-vong';
+ text($('missionText'),late?(run.hint||'Tìm đường về Bến Đèn.'):forest&&run.chuong.win?'Lối Kinh Thành Tro mở sau Đình Rỗng':forest?chuongHint(run.chuong):run.chuong?.mask==='shatter'&&run.realm==='surface'&&run.haunts.length<2?'Tiếng oan theo về đầm · '+run.haunts.length+'/2 dấu đã yên':run.chuong?.available&&run.realm==='crypt'?'Lối Rừng Chuông Mù ở phía đông Giếng Triều':routeHint({...q,realm:run.realm}));
  $('mission').hidden=!world;$('minimap').hidden=!world;
  mark($('sealNon'),forest?run.chuong.reed:q.seals.includes('non'),forest?'Chuông Gió':'Ấn Lá');mark($('sealRan'),forest?run.chuong.dew:q.seals.includes('ran'),forest?'Chuông Sương':'Ấn Gương');
- const helper=$('allyHint');helper.hidden=!forest||!run.view.summons?.length;
- if(!helper.hidden)text(helper,run.summonSeconds>0?'Nón hộ chiến · '+Math.ceil(run.summonSeconds)+'s':run.view.summons[0].charges?'T · Gọi Nón':'Nón đang nghỉ');
+ const helper=$('allyHint'),summons=(late?run.view.lateSummons:run.shopView.summons)??[];
+ helper.hidden=(!late&&!forest)||!summons.length;
+ if(!helper.hidden)text(helper,run.summonSeconds>0?'Hộ chiến · '+Math.ceil(run.summonSeconds)+'s':summons.some(a=>a.charges)?'T · Gọi đồng hành':'Đồng hành đang nghỉ');
  const b=world?run.focus?.inRange&&run.focus.hp>0?run.focus:null:run.sen;
  $('boss').hidden=!b||world&&run.mode!=='world';
  if(b){
@@ -424,7 +492,7 @@ function galleryLabel(){
  $('degrees').textContent=Math.round((stage.angle*180/Math.PI%360+360)%360)+'°   ·   ←  →';
 }
 if(stage.gallery){screen('gallery');$('system').hidden=true;$('inspect').hidden=false;galleryLabel()}
-else{$('continue').hidden=$('exportSave').hidden=!saved;selectDifficulty(hard)}
+else{$('continue').hidden=$('exportSave').hidden=!saved;selectDifficulty(hard);syncSlotMenu()}
 function loop(now){
  const dt=clamp((now-last)/1000,0,.106);last=now;
  if(['paused','map','dialogue','choice','inventory'].includes(state)){requestAnimationFrame(loop);return}

@@ -66,5 +66,6 @@ jobs:
             dist/SHA256SUMS.txt
             dist/VNBot-Mo-Trang-smoke.log
             dist/VNBot-Mo-Trang-smoke.png
+            dist/VNBot-Mo-Trang-late-smoke.png
           if-no-files-found: ignore
           retention-days: 7

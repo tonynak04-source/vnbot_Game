@@ -1,3 +1,5 @@
+import {drawLateMap} from './late-navigation.mjs';
+import {lateLowerScene} from './late-world.mjs';
 import {drawForestMap} from './forest-navigation.mjs';
 import {chuongEntrance} from './chuong-world.mjs';
 import {sites,roads,actors,findings} from './region.mjs';
@@ -11,6 +13,7 @@ function marker(g,x,y,r,color,shape){
  g.fill();g.stroke()
 }
 export function drawMap(canvas,run,full=false,yaw=0){
+ if(run.realm==='late')return drawLateMap(canvas,run,full,yaw);
  if(run.realm==='chuong')return drawForestMap(canvas,run,full,yaw);
  const p=run.player,q=run.profile,w=canvas.width,h=canvas.height,g=canvas.getContext('2d'),crypt=run.realm==='crypt';
  if(!g)return;
@@ -82,6 +85,9 @@ export function drawMap(canvas,run,full=false,yaw=0){
  }
  if(full){
   g.font='600 13px system-ui';g.textAlign='left';g.fillStyle='#d8eecc';g.fillText((crypt?'HẬU LĂNG':'ĐẦM VỌNG')+' · BẮC ↑',12,22);
+ }
+ if(run.realm==='surface')for(const a of lateLowerScene(run.late)?.markers??[]){
+  if(a.hiddenOnMap)continue;marker(g,...loc(a.x,a.z),full?6.2:5.1,a.open===false?'#7c6e91':'#e4a9ff',a.kind==='portal'?'diamond':'round');
  }
  const [x,z]=loc(p.x,p.z);
  g.save();g.translate(x,z);g.rotate(yaw);g.beginPath();g.moveTo(0,-8);g.lineTo(5.5,5);g.lineTo(0,2.5);g.lineTo(-5.5,5);g.closePath();

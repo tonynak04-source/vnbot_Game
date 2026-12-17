@@ -16,3 +16,12 @@ test('Size checks count UTF-8 and reject a large file before reading it',async()
   assert.equal(touched,false);
   assert.throws(()=>readSave('ế'.repeat(MAX_SAVE_BYTES/2)),RangeError);
 });
+
+test('A multi-cycle expedition can export a larger causal record without a format change',()=>{
+  const save={hard:true,profile:{lateLedger:{records:Array.from({length:300},(_,step)=>({
+    id:'turn-'+step,cycle:Math.floor(step/60)+1,subject:'người giữ bậc',annotation:'tối qua mở bậc dưới và giữ lời thề '.repeat(12)
+  }))}}};
+  const packed=writeSave(save);
+  assert.ok(new TextEncoder().encode(packed).length>128*1024);
+  assert.deepEqual(readSave(packed),save);
+});

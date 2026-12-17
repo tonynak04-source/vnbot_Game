@@ -91,3 +91,16 @@
 .gear-glyph-market{background:#bc8a5720;color:#edc681}
 .gear-glyph-market svg{width:51%;height:51%}
 .gear-actions .gear-muted{align-self:center}
+
+.gear-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px clamp(14px,3vw,24px) 0}
+.gear-tabs [aria-pressed=true]{border-color:var(--app-primary);background:#93a46024;color:var(--app-link)}
+.gear-late-sheet{padding:16px clamp(14px,3vw,24px);display:grid;gap:8px}
+.gear-late-sheet>.gear-section-title{margin:0}
+.gear-stat-row{display:flex;gap:14px;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--app-border);border-radius:10px;background:#16161666}
+.gear-stat-copy{display:grid;gap:3px;min-width:0}
+.gear-stat-actions{display:flex;gap:5px;flex:none}
+.gear-loadout{border:1px solid var(--app-border);border-radius:10px;padding:8px 10px}
+.gear-loadout[open]>:not(summary){margin-top:6px}
+.gear-slot-summary{color:var(--app-ink);cursor:pointer}
+.gear-slot-summary:focus-visible{outline:2px solid var(--app-primary);outline-offset:2px;border-radius:3px}
+.gear-alt-arts{display:grid;gap:7px;margin-top:10px}

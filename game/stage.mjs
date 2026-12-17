@@ -6,13 +6,21 @@ import {UndercryptScene,drawCryptAir} from './undercrypt-scene.mjs';
 import {SurfaceReforged,arsenal} from './surface-reforged.mjs';
 import {ChuongScene,drawChuongAir} from './chuong-scene.mjs';
 import {deathBell,guardianSoul,trailGate} from './forest-artifacts.mjs';
+import {LateScene,drawLateAir} from './late-scene.mjs';
+import {lateLowerScene} from './late-world.mjs';
+import {addLateWeapons} from './late-weapons.mjs';
 import {paintSky,worldFloor,structures,glow} from './environment.mjs';
 import {clamp,TAU,turn,MOVES} from './combat.mjs';
 
 const {cos,sin,PI}=Math;
 const ease=n=>{n=clamp(n);return n*n*(3-2*n)};
+const dist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const lerp=(a,b,t)=>a+(b-a)*t;
 const vec=new T.Vector3();
+const lateColors={
+ 'kinh-thanh-tro':[79,51,59],'thien-son-vo':[62,94,111],'bien-guong':[61,93,125],
+ 'dia-cung-vo-danh':[43,37,65],'nguyet-dai':[82,59,83]};
+const rgb=a=>a[0]*65536+a[1]*256+a[2];
 
 const plain=(color,opacity=1)=>new T.MeshBasicMaterial({color,opacity,transparent:opacity<1,depthWrite:opacity>=1,side:T.DoubleSide,toneMapped:false});
 function disk(group,r,y,material,inner=0){
@@ -59,9 +67,10 @@ export class Stage{
   this.field=new Field(this.scene,this.soft);
   this.crypt=new UndercryptScene(this.scene,this.soft);
   this.surface3=new SurfaceReforged(this.scene,this.soft);
-  this.forest=new ChuongScene(this.scene,this.soft);this.floorY=0;
+  this.forest=new ChuongScene(this.scene,this.soft);this.later=new LateScene(this.scene,this.soft);this.floorY=0;
+  this.lateGate=new Map();
   this.forestGate=trailGate(this.scene,this.soft);this.guardian=guardianSoul(this.scene);
-  this.baseWeapon=[...this.actors.sword.children];this.weapons=arsenal(this.actors.sword);this.weapons.set('deathbell',deathBell(this.actors.sword));
+  this.baseWeapon=[...this.actors.sword.children];this.weapons=arsenal(this.actors.sword);this.weapons.set('deathbell',deathBell(this.actors.sword));addLateWeapons(this.actors.sword,this.weapons);
   this.leftRealm='surface';
   this.bust=['non','ran','ao','lost','spirit'].includes(this.kind)?fieldActor(this.scene,this.kind):null;
   this.orbit=0;this.prevMode='';this.fly=0;this.roll=0;
@@ -81,7 +90,7 @@ export class Stage{
   this.container.replaceChildren(this.renderer.domElement);
   if(this.soft){this.renderer.limitW=1070;this.renderer.limitH=680;this.profileTime=0;this.profileFrames=0}
   else this.renderer.domElement.addEventListener('webglcontextlost',e=>{
-   e.preventDefault();this.renderer=new Canvas3D();this.soft=true;this.mount();worldFloor(this.scene,true);this.field?.setRenderer(true);this.crypt?.setRenderer(true);this.forest?.setRenderer(true);this.resize();
+   e.preventDefault();this.renderer=new Canvas3D();this.soft=true;this.mount();worldFloor(this.scene,true);this.field?.setRenderer(true);this.crypt?.setRenderer(true);this.forest?.setRenderer(true);this.later?.setRenderer(true);this.resize();
   },{once:true});
  }
  resize(){
@@ -117,7 +126,7 @@ export class Stage{
   if(k==='dodge'){fx(.41,'#94ddda');burst('#93eff5',12,.42,.19)}
   if(k==='hit'){this.recoil=.25;kick(e.finisher?.72:e.heavy?.43:.22,e.finisher?.55:e.heavy?.26:.12);fx(.36,'#fff5ae');burst('#ffd67c',e.finisher?63:27,e.heavy?1.3:.77)}
   if(k==='wind')this.recoil=0;
-  if(k==='cross-realm'||k==='cross-layer'){
+  if(k==='cross-realm'||k==='cross-layer'||k==='cross-late'){
    this.yaw=this.orbit=0;this.effects.length=this.particles.length=0;kick(.49,.15);
   }
   if(k==='fall-of-sen'){kick(.81,.51);fx(1.77,'#fff2bf');burst('#ffe9b6',115,1.63,1.32)}
@@ -127,6 +136,9 @@ export class Stage{
   }
   if(k==='major'||k==='undertow-phase'||k==='chapter-boss'){fx(1.0,k==='chapter-boss'?'#fff1c9':'#fa857e');burst(k==='chapter-boss'?'#fff1c9':'#fa857e',45,1.24,1.22);kick(.56,.30)}
   if(k==='summon'){fx(.92,'#9af6be');burst('#b2ffcc',49,1.14,.67);kick(.37,.21)}
+  if(k==='late-phase'){fx(1.19,'#ffad8c');burst('#f7b9c7',64,1.46,.25);kick(.57,.34)}
+  if(k==='ending'){fx(1.29,'#f7d8ff');burst('#dfc9ff',91,1.42,.26);kick(.18,.44)}
+  if(k==='art-zone'){fx(.46,'#d2b9ff');burst('#c3acff',24,.88,.23)}
   if(k==='forest-phase'){fx(.96,'#ffa86a');burst('#ffc073',52,1.38,.23);kick(.44,.25)}
   if(k==='choice-made'||k==='judgement'||k==='ring'||k==='rescue'){fx(.82,'#d7ffbd');burst('#c6f9b3',28,.86,.87);kick(.28,.18)}
   if(k==='technique'){fx(.40,'#98ffed');burst('#9bf4df',20,.87,.95);kick(.18,.07)}
@@ -157,20 +169,34 @@ export class Stage{
     this.profileTime=0;this.profileFrames=0;
    }
   }
-  const g=this.camera,t=time,b=run.sen??run.boss,p=run.player,m=state==='menu'&&!this.gallery,red=b.phase===2&&!run.profile?.senFallen&&run.outcome!=='win',path=run.mode==='path';
+  const memory=run.realm==='surface'&&run.enemies?.find(e=>e.role==='sen-memory'&&(e.hp>0||run.time-e.lastHit<1.2));
+  const g=this.camera,t=time,b=memory||run.sen||run.boss,p=run.player,m=state==='menu'&&!this.gallery,red=b.phase===2&&!run.profile?.senFallen&&run.outcome!=='win',path=run.mode==='path';
   const explore=run.mode==='world',intro=run.mode==='intro',after=run.mode==='after-sen',zone=explore?run.zone.name:'';
   const crypt=run.realm==='crypt'&&!this.gallery&&!m,forest=run.realm==='chuong'&&!this.gallery&&!m;
-  const level=forest?run.chuong.layer:'',Y0=this.floorY=forest?run.floorY:0;
+  const late=run.realm==='late'&&!this.gallery&&!m,region=late?run.late.region:'';
+  const level=forest?run.chuong.layer:'',Y0=this.floorY=late||forest?run.floorY:0;
+  const last=run.chronicleState?.ending?.id??'',latePhase=late&&run.focus?.phase>1&&run.focus?.inRange;
   const raging=forest&&run.enemies.some(e=>e.role==='lord'&&e.phase===2&&e.inRange&&e.hp>0);
   const high=crypt&&run.enemies.some(e=>e.kind==='undertow'&&e.inRange&&e.phase===2&&e.hp>0);
-  this.scene.userData.realm=forest?'chuong':crypt?'crypt':'surface';
+  this.scene.userData.realm=late?'late':forest?'chuong':crypt?'crypt':'surface';
   const world=explore&&!this.gallery&&!m;
   if(this.prevMode!==run.mode&&world)this.yaw=this.orbit;
   this.prevMode=run.mode;
   const menu=m,vert=g.aspect<1;
-  const current=forest?level+'-'+Number(run.chuong.night)+'-'+Number(raging):crypt?(high?'under-red':'under-moon'):red?'blood':run.profile?.win?'dawn':'gold';
+  const current=late?region+'-'+Number(latePhase)+'-'+last:forest?level+'-'+Number(run.chuong.night)+'-'+Number(raging):crypt?(high?'under-red':'under-moon'):red?'blood':run.profile?.win?'dawn':'gold';
   if(current!==this.skyPhase){
-   if(forest){
+   if(late){
+    drawLateAir(this.sky,region,latePhase);
+    const sc=this.skyCtx;
+    if(last==='hai-trang'){
+     const x=this.w*.29,y=this.h*.27,r=this.h*.075;glow(sc,x,y,r*3.3,'#dbdbff93');
+     sc.beginPath();sc.arc(x,y,r,0,TAU);sc.fillStyle='#eeeaff';sc.fill();
+    }else if(last==='tra-ten'||last==='giu-bac'){
+     const ink=sc.createLinearGradient(0,0,0,this.h);
+     ink.addColorStop(0,last==='tra-ten'?'#163a5d92':'#512a1482');ink.addColorStop(1,'#17142337');
+     sc.fillStyle=ink;sc.fillRect(0,0,this.w,this.h);
+    }
+   }else if(forest){
     drawChuongAir(this.sky,level,run.chuong.night);
     if(raging){const sc=this.skyCtx,war=sc.createLinearGradient(0,0,0,this.h);war.addColorStop(0,'#bb4e4088');war.addColorStop(1,'#2b112466');sc.fillStyle=war;sc.fillRect(0,0,this.w,this.h);}
    }else if(crypt)drawCryptAir(this.sky,high);
@@ -178,12 +204,12 @@ export class Stage{
     paintSky(this.sky,red&&!after);
     if(run.profile?.win){const sc=this.skyCtx,g=sc.createLinearGradient(0,0,0,this.h);g.addColorStop(0,'#faac6a45');g.addColorStop(.65,'#9ab87c15');g.addColorStop(1,'#0000');sc.fillStyle=g;sc.fillRect(0,0,this.w,this.h)}
    }
-   this.skyPhase=current;this.rim.color.setHex(red||high||raging?0xff5e77:crypt||level==='well'?0x79dafa:level==='canopy'?0xf4d974:forest?0x96d8aa:0x99dcff)
+   this.skyPhase=current;this.rim.color.setHex(late?(latePhase?0xff837f:region==='dia-cung-vo-danh'?0xbaa5ff:0xc6e4fd):red||high||raging?0xff5e77:crypt||level==='well'?0x79dafa:level==='canopy'?0xf4d974:forest?0x96d8aa:0x99dcff)
   }
-  const fieldFog=forest?(raging?0x72404a:level==='well'?0x233f53:level==='canopy'?0x485547:0x375449):crypt?(high?0x422841:0x172d39):zone==='Rừng Nón'?0x243f44:zone==='Ruộng Gương'?0x44556c:0x33535d;
+  const fieldFog=late?rgb(lateColors[region]):forest?(raging?0x72404a:level==='well'?0x233f53:level==='canopy'?0x485547:0x375449):crypt?(high?0x422841:0x172d39):zone==='Rừng Nón'?0x243f44:zone==='Ruộng Gương'?0x44556c:0x33535d;
   this.scene.fog.color.setHex(fieldFog);
   if(this.soft){
-   const colored=forest?(raging?[83,48,58]:level==='well'?[32,55,71]:level==='canopy'?[69,81,66]:[48,72,65]):crypt?(high?[61,35,57]:[31,49,62]):zone==='Rừng Nón'?[54,76,64]:zone==='Ruộng Gương'?[69,77,101]:[50,78,86];
+   const colored=late?lateColors[region]:forest?(raging?[83,48,58]:level==='well'?[32,55,71]:level==='canopy'?[69,81,66]:[48,72,65]):crypt?(high?[61,35,57]:[31,49,62]):zone==='Rừng Nón'?[54,76,64]:zone==='Ruộng Gương'?[69,77,101]:[50,78,86];
    this.renderer.skyFog=0xff000000|colored[2]<<16|colored[1]<<8|colored[0];
   }
   this.kick=Math.max(0,this.kick-delta*1.48);this.flash=Math.max(0,this.flash-delta*2.7);this.pain=Math.max(0,this.pain-delta*1.23);this.recoil=Math.max(0,this.recoil-delta);
@@ -229,7 +255,7 @@ export class Stage{
    const target=lock?Math.atan2(p.x-at.x,p.z-at.z):this.orbit;
    this.yaw+=turn(this.yaw,target)*(1-Math.exp(-delta*(lock?8:5.5)));
    const u=sin(this.yaw),v=cos(this.yaw),n=lock?clamp((run.gap-2)/8):0;
-   const d=((forest?5.81:crypt?5.81:5.46)+.63*n)*(vert?1.26:1)-shake*.32,a=.90+(.20*n),Y=(crypt?3.82:3.15)+1.31*(lock?1-n:0);
+   const d=((late?6.32:forest?5.81:crypt?5.81:5.46)+.63*n)*(vert?1.26:1)-shake*.32,a=.90+(.20*n),Y=(late?3.89:crypt?3.82:3.15)+1.31*(lock?1-n:0);
    g.position.set(p.x+u*d+a*v+jx,Y0+Y+jy,p.z+v*d-a*u);
    g.lookAt(p.x-u*(1.98+.49*n),Y0+1.04+.16*n,p.z-v*(1.98+.49*n));
    g.fov=vert?61:52;
@@ -259,34 +285,36 @@ export class Stage{
     if(this.kind==='ran'){this.bust.hand.position.set(-.75,.82,.26);this.bust.hand.rotation.z=-.65}
    }
   }
-  hero.visible=!this.bust||!gallery;queen.visible=!crypt&&!forest&&(!world||p.z<12.0)&&(!this.bust||!gallery);
-  this.field.root.visible=!crypt&&!forest;
-  if(this.worldFloorGPU)this.worldFloorGPU.visible=!crypt&&!forest&&!this.soft;
-  if(this.field.floorGPU)this.field.floorGPU.visible=!crypt&&!forest&&!this.soft;
-  if(run.profile&&!crypt&&!forest)this.field.update(run,this,t,delta,world);
+  hero.visible=!this.bust||!gallery;queen.visible=!crypt&&!forest&&!late&&(!world||p.z<12.0)&&(!this.bust||!gallery);
+  this.field.root.visible=!crypt&&!forest&&!late;
+  if(this.worldFloorGPU)this.worldFloorGPU.visible=!crypt&&!forest&&!late&&!this.soft;
+  if(this.field.floorGPU)this.field.floorGPU.visible=!crypt&&!forest&&!late&&!this.soft;
+  if(run.profile&&!crypt&&!forest&&!late)this.field.update(run,this,t,delta,world);
   this.forest.frame(run,this,t,delta,forest);
+  this.later.frame(run,this,t,delta,late);
+  this.updateLowerLate(run,world&&!crypt&&!late);
   this.forestGate.visible=crypt&&Boolean(run.chuong?.available);
   const slot=this.guardian.g,soul=run.summonAt;
-  slot.visible=forest&&Boolean(soul)&&run.summonSeconds>0;
+  slot.visible=(forest||late)&&Boolean(soul)&&run.summonSeconds>0;
   if(slot.visible){
-   slot.position.set(soul.x,Y0+.09+.07*sin(t*6.8),soul.z);slot.rotation.y=soul.dir;
+   slot.position.set(soul.x,(late?run.groundY(soul.x,soul.z):Y0)+.09+.07*sin(t*6.8),soul.z);slot.rotation.y=soul.dir;
    slot.scale.setScalar(.78+clamp(run.summonSeconds/.5)*.17);
    this.guardian.body.rotation.z=.092*sin(t*6.4);this.guardian.body.rotation.x=.11*sin(t*2.8);
   }
   if(run.profile?.senFallen!==undefined){
    this.crypt.frame(run,this,t,delta,crypt);
-   this.surface3.frame(run,this,t,delta,!crypt&&!forest&&!gallery&&!menu);
+   this.surface3.frame(run,this,t,delta,!crypt&&!forest&&!late&&!gallery&&!menu);
   }
-  const weapon=run.forestRpg?.equipped??run.rpg?.equipped??'broken';
+  const weapon=run.lateRpg?.equipped??run.forestRpg?.equipped??run.rpg?.equipped??'broken';
   for(const [id,obj] of this.weapons)obj.visible=id===weapon;
   for(const obj of this.baseWeapon)obj.visible=!this.weapons.has(weapon);
-  const renderPlace=forest?'chuong:'+level:this.scene.userData.realm;
+  const renderPlace=late?'late:'+region:forest?'chuong:'+level:this.scene.userData.realm;
   if(this.leftRealm!==renderPlace){this.leftRealm=renderPlace;this.fadeIn=.34;}
   this.fadeIn=Math.max(0,(this.fadeIn??0)-delta);
   this.sh[0].visible=hero.visible;this.sh[1].visible=queen.visible;
   for(const {obj,x,z,r,gate} of this.objects){
    vec.set(x,1,z).applyMatrix4(g.matrixWorldInverse);
-   obj.visible=!crypt&&!forest&&(-vec.z>r*.25)&&Math.abs(vec.x)<-vec.z*Math.tan(g.fov*PI/360)*g.aspect+r;
+   obj.visible=!crypt&&!forest&&!late&&(-vec.z>r*.25)&&Math.abs(vec.x)<-vec.z*Math.tan(g.fov*PI/360)*g.aspect+r;
    if(gate&&-vec.z<5.4)obj.visible=false;
    if(!gate&&-vec.z<4.64&&Math.abs(vec.x)<1.79)obj.visible=false;
    // Do not place the entrance over the active player when orbiting outside the ring.
@@ -318,7 +346,7 @@ export class Stage{
    sword.position.set(-.76,.62+huff,.29);sword.rotation.order='XYZ';
    sword.rotation.set(parry?.52:.37,0,parry?-1.02:menu&&vert?-.16:menu||gallery?.45:.81+.13*sin(p.walk*3.1)*pace);
   }
-  const bz=b.action==='wind'?clamp(b.clock/b.duration):0,stun=b.action==='stun',phase=b.action==='phase',wind=b.action==='wind',strike=b.action==='recover'&&b.clock<.34,fall=run.outcome==='win'||Boolean(run.profile?.senFallen);
+  const bz=b.action==='wind'?clamp(b.clock/b.duration):0,stun=b.action==='stun',phase=b.action==='phase',wind=b.action==='wind',strike=b.action==='recover'&&b.clock<.34,fall=memory?memory.hp<=0:run.outcome==='win'||Boolean(run.profile?.senFallen);
   const lift=wind&&MOVES[b.move].shape==='spot'?ease(bz)*1.09:0;
   const bob=.071*sin(t*3.7);
   queen.position.y=.166+bob+lift+(phase?.54*sin(b.clock*PI/2):0)+(intro?.53*ease((run.intro-1.4)/2.5):0);
@@ -348,6 +376,25 @@ export class Stage{
   this.renderer.render(this.scene,g);
   this.paint(run,t,delta,menu,gallery);
  }
+ updateLowerLate(run,on){
+  const entries=on?lateLowerScene(run.late)?.markers??[]:[];
+  for(const o of this.lateGate.values())o.visible=false;
+  for(const a of entries){
+   if(a.hiddenOnMap||run.realm==='chuong'&&run.chuong.layer!=='forest')continue;
+   let g=this.lateGate.get(a.id);
+   if(!g){
+    g=new T.Group();this.scene.add(g);this.lateGate.set(a.id,g);
+    const metal=plain(0xb38e6b,.94),glow=plain(0xd3aaea,.91);
+    const place=(geom,material,x,y,z)=>{let o=new T.Mesh(geom,material);o.position.set(x,y,z);g.add(o);return o;};
+    if(a.kind==='portal'){
+     for(const x of [-1.39,1.39])place(new T.CylinderGeometry(.18,.28,2.65,7),metal,x,1.32,0);
+     const lintel=place(new T.TorusGeometry(1.42,.11,6,32,PI),metal,0,2.35,0);lintel.material=metal;
+    }
+    place(new T.OctahedronGeometry(.25),glow,0,1.76,0);disk(g,.9,.023,plain(0xad90dd,.35),.83);
+   }
+   g.visible=dist2(run.player,a)<31;g.position.set(a.x,a.y??0,a.z);
+  }
+ }
  telegraph(run,gallery){
   const b=run.boss;
   const casting=gallery||run.outcome?[]:run.isWorld?run.enemies.filter(e=>e.hp>0&&e.action==='wind'):b.action==='wind'?[b]:[];
@@ -363,7 +410,7 @@ export class Stage{
    if(m.inner)r=(m.inner+(m.reach-m.inner)*r)/m.reach;
    const pts=this.contour(cast,m,r),inner=m.inner?this.contour(cast,m,m.inner/m.reach):null;
    let n=0;
-   const v=(x,z)=>attr.setXYZ(n++,x,y,z);
+   const v=(x,z)=>attr.setXYZ(n++,x,run.realm==='late'?run.groundY(x,z)+.029+i*.002:y,z);
    if(outline){
     for(const pp of inner&&!inward?[pts,inner]:[pts])for(let j=0;j<pp.length;j++){
      const a=pp[j],q=pp[(j+1)%pp.length],dx=q[0]-a[0],dz=q[1]-a[1];
@@ -502,7 +549,14 @@ export class Stage{
    }
   }
   g.restore();
-  if(run.realm==='chuong'&&!menu&&!gallery){
+  if(run.realm==='late'&&!menu&&!gallery){
+   this.later.atmosphere({g,w,h,camera:this.camera,point:(x,y,z)=>this.project(x,y,z)},run,t);
+   if(run.artZone&&run.artZone.until>run.time){
+    const a=run.artZone,pts=[];
+    for(let j=0;j<52;j++)pts.push([a.x+sin(j*TAU/52)*a.radius,a.z+cos(j*TAU/52)*a.radius,run.groundY(a.x+sin(j*TAU/52)*a.radius,a.z+cos(j*TAU/52)*a.radius)-this.floorY+.041]);
+    this.path(pts,.04,'#a991eb2b','#c3a5f8a0',Math.max(1.65,scale*2.99));
+   }
+  }else if(run.realm==='chuong'&&!menu&&!gallery){
    this.forest.atmosphere({g,w,h,point:(x,y,z)=>this.project(x,y,z)},run,t);
   }else if(run.realm==='crypt'&&!menu&&!gallery){
    this.crypt.atmosphere(this,run,t);

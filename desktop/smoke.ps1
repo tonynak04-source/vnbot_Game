@@ -32,6 +32,9 @@ if ((Get-FileHash -Algorithm SHA256 $file).Hash -ne (Get-FileHash -Algorithm SHA
 }
 $log = Join-Path ([System.IO.Path]::GetTempPath()) 'VNBot-Mo-Trang-smoke.log'
 $image = [System.IO.Path]::ChangeExtension($log, 'png')
+$lateImage = Join-Path ([System.IO.Path]::GetTempPath()) 'VNBot-Mo-Trang-late-smoke.png'
+$lateRequired = [bool](Select-String -LiteralPath (Join-Path $OutputDir 'SHA256SUMS.txt') -Pattern '  VNBot-Mo-Trang-That-Vuc-Offline\.zip$' -Quiet)
+$begin = [DateTime]::UtcNow
 $process = Start-Process -FilePath $file -WorkingDirectory $testDir -ArgumentList '--smoke' -PassThru
 try {
     if (-not $process.WaitForExit(100000)) {
@@ -39,12 +42,19 @@ try {
         throw 'WebView2 smoke timed out (100 seconds).'
     }
     if ($process.ExitCode -ne 0) { throw "WebView2 exited with code $($process.ExitCode)." }
-    if (-not (Test-Path $image) -or (Get-Item $image).Length -lt 2048) { throw 'Missing game screenshot.' }
+    if (-not (Test-Path $image) -or (Get-Item $image).Length -lt 2048 -or (Get-Item $image).LastWriteTimeUtc -lt $begin) { throw 'Missing game screenshot.' }
     if (-not (Select-String -LiteralPath $log -Pattern '^"ok"$' -Quiet)) { throw 'No successful play result.' }
+    if ($lateRequired) {
+        if (-not (Test-Path $lateImage) -or (Get-Item $lateImage).Length -lt 2048 -or (Get-Item $lateImage).LastWriteTimeUtc -lt $begin) {
+            throw 'Missing Kinh Thanh Tro screenshot.'
+        }
+        if (-not (Select-String -LiteralPath $log -Pattern '^"late map and inventory"$' -Quiet)) { throw 'No late chapter play result.' }
+    }
 } finally {
     if (Test-Path $log) {
         Get-Content $log
         Copy-Item $log $OutputDir
     }
     if (Test-Path $image) { Copy-Item $image $OutputDir }
+    if ($lateRequired -and (Test-Path $lateImage) -and (Get-Item $lateImage).LastWriteTimeUtc -ge $begin) { Copy-Item $lateImage $OutputDir }
 }

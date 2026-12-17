@@ -30,7 +30,9 @@ EXE = "VNBot-Mo-Trang.exe"
 WINDOWS = "VNBot-Mo-Trang-Windows-x64.zip"
 # Ordered release manifest: only modules reachable from the actual game entry
 # get bundled. An unused source file or old ZIP must not switch the chapter.
-RELEASES = (("forest-campaign.mjs", "Rung-Chuong"), ("campaign.mjs", "Reforged"))
+LATE_OFFLINE = "VNBot-Mo-Trang-That-Vuc-Offline.zip"
+RELEASES = (("late-campaign.mjs", "That-Vuc"), ("forest-campaign.mjs", "Rung-Chuong"),
+            ("campaign.mjs", "Reforged"))
 
 
 def offline_name(html):
@@ -124,6 +126,10 @@ def build(out, compiler, cache):
         (temp / "game.ico").write_bytes(icon())
         shutil.copyfile(HERE / "smoke.js", temp / "smoke.js")
         resources = ["Mo-Trang.html", "smoke.js"] + [f for f in SDK.values() if f.endswith(".dll")]
+        if offline == LATE_OFFLINE:
+            checkpoint = subprocess.check_output(["node", str(HERE / "checkpoint.mjs")])
+            (temp / "smoke-late.json").write_bytes(checkpoint)
+            resources.append("smoke-late.json")
         references = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll"]
         references += [f for f in resources if f.startswith("Microsoft.")]
         cmd = [compiler, "-noconfig", "-nologo", "-target:winexe", "-platform:x64", "-optimize+",

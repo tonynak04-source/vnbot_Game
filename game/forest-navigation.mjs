@@ -1,4 +1,5 @@
 import {chuongScene,chuongBounds} from './chuong-world.mjs';
+import {lateLowerScene} from './late-world.mjs';
 export const layerLabel=Object.freeze({forest:'Rừng Chuông Mù',canopy:'Tán tre · trên cao',well:'Dưới Giếng Không Dây'});
 const palettes={
  forest:{bg:'#192e2a',pane:'#233a33',mark:'#68886a',road:'#82614b',light:'#bcdc9c'},
@@ -55,6 +56,7 @@ export function drawForestMap(canvas,run,full=false,yaw=0){
   if((a.role==='mob'&&(!e?.inRange||!full))||a.role==='secret'&&!q.vault)continue;
   dot(g,tx(e?.x??a.x),tz(e?.z??a.z),a.role==='lord'?6.7:4.65,color.enemy,'circle');
  }
+ if(q.layer==='forest')for(const a of lateLowerScene(run.late)?.portals??[])if(!a.hiddenOnMap)dot(g,tx(a.x),tz(a.z),6.2,a.open?'#ffcba5':'#66557e','square');
  const [x,z]=[tx(p.x),tz(p.z)];g.save();g.translate(x,z);g.rotate(yaw);
  g.beginPath();g.moveTo(0,-8.6);g.lineTo(5.8,5.6);g.lineTo(0,2.8);g.lineTo(-5.8,5.6);g.closePath();
  g.fillStyle='#fff9d5';g.strokeStyle='#141d21';g.lineWidth=1.7;g.fill();g.stroke();g.restore();

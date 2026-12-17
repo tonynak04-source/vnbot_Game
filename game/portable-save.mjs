@@ -2,7 +2,9 @@
 // The world constructor remains responsible for validating gameplay flags.
 export const SAVE_FORMAT='vnbot.mo-trang';
 export const SAVE_VERSION=1;
-export const MAX_SAVE_BYTES=131072;
+// Sequential New Game+ runs retain earlier causal receipts. A campaign that
+// crosses all five supported cycles can exceed the V1 128 KiB envelope.
+export const MAX_SAVE_BYTES=512*1024;
 const own=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 function boundedPayload(r) {

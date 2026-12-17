@@ -204,21 +204,37 @@ internal sealed class GameWindow : Form
 
     private async Task Verify(CoreWebView2 core)
     {
+        if (typeof(Boot).Assembly.GetManifestResourceInfo("smoke-late.json") != null)
+        {
+            var data = Convert.ToBase64String(Boot.Resource("smoke-late.json"));
+            await core.ExecuteScriptAsync("window.__moonLateFixture=Uint8Array.from(atob('" + data + "'), c=>c.charCodeAt(0))");
+        }
         string test = Encoding.UTF8.GetString(Boot.Resource("smoke.js"));
         string last = null;
         for (int i = 0; i < 150 && !finished && !IsDisposed; i++)
         {
             string value = await core.ExecuteScriptAsync(test);
             if (value != last) Boot.Report(last = value);
+            if (value != null && value.StartsWith("\"fail:", StringComparison.Ordinal))
+                throw new InvalidOperationException(value);
+            if (value == "\"early-render\"")
+                await Preview(core, "-smoke");
             if (value == "\"ok\"")
             {
-                using (var output = File.Create(Path.ChangeExtension(Boot.SmokeReport, "png")))
-                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+                await Preview(core, typeof(Boot).Assembly.GetManifestResourceInfo("smoke-late.json") != null
+                    ? "-late-smoke" : "-smoke");
                 Stop(null);
                 return;
             }
             await Task.Delay(300);
         }
         Stop(new TimeoutException("Gameplay check failed: " + last));
+    }
+
+    private async Task Preview(CoreWebView2 core, string suffix)
+    {
+        string file = Path.Combine(Path.GetDirectoryName(Boot.SmokeReport), "VNBot-Mo-Trang" + suffix + ".png");
+        using (var output = File.Create(file))
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
     }
 }

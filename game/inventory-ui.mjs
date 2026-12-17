@@ -22,7 +22,7 @@ const glyphs = {
   bell: ['M17 18l7-9h8l7 9v12l6 9H11l6-9V18z','M23 40c0 4 2 6 5 6s5-2 5-6M17 23h22']
 };
 function weaponGlyph(id, entry, cls = '') {
-  const kind = entry?.style || entry?.kind || (/bell|chuong/i.test(id)?'bell':/moon|nguyet|vong/i.test(id)?'moon':id==='reed'?'spear':id==='vow'?'vow':'sword');
+  const kind = entry?.style || entry?.kind || (entry?.family==='saber'?'moon':entry?.family) || (/bell|chuong/i.test(id)?'bell':/moon|nguyet|vong/i.test(id)?'moon':id==='reed'?'spear':id==='vow'?'vow':'sword');
   const [a,b] = glyphs[kind] || glyphs.sword;
   const frame = HTML('span', 'gear-glyph '+cls);
   frame.dataset.kind = kind;frame.setAttribute('aria-hidden','true');
@@ -49,9 +49,10 @@ function iconButton(title, text, action, extra) {
   return b;
 }
 export class InventoryUI {
-  constructor({onEquip,onUpgrade,onBuy,onClose}={}) {
+  constructor({onEquip,onUpgrade,onBuy,onClose,onAllocate,onCraft,onEquipSlot,onArt,onSummon}={}) {
     this.onEquip=onEquip;this.onUpgrade=onUpgrade;this.onBuy=onBuy;this.onClose=onClose;
-    this.selected='';this.forge=false;this.shop=false;this.engaged=false;this.view=null;this.lastFocus=null;
+    Object.assign(this,{onAllocate,onCraft,onEquipSlot,onArt,onSummon});
+    this.gearTab='arms';this.selected='';this.forge=false;this.shop=false;this.engaged=false;this.view=null;this.lastFocus=null;
     this.root=HTML('aside','gear-overlay');this.root.hidden=true;this.root.id='inventoryOverlay';
     this.root.setAttribute('role','dialog');this.root.setAttribute('aria-modal','true');this.root.setAttribute('aria-labelledby','gearTitle');
     this.panel=HTML('section','gear-panel');this.root.append(this.panel);
@@ -65,11 +66,17 @@ export class InventoryUI {
       if(action==='equip')this.route(this.onEquip,id);
       if(action==='upgrade')this.route(this.onUpgrade,id);
       if(action==='buy')this.route(this.onBuy,id);
+      if(action==='tab'){this.gearTab=id;this.paint(id,'tab');this.panel.scrollTop=0;return;}
+      if(action==='allocate')this.route(this.onAllocate,id);
+      if(action==='craft')this.route(this.onCraft,id);
+      if(action==='slot')this.route(this.onEquipSlot,id,b.dataset.gearArg);
+      if(action==='art')this.route(this.onArt,id,b.dataset.gearArg);
+      if(action==='summon')this.route(this.onSummon,id);
     });
     this.root.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.requestClose();return;}
       if(e.key!=='Tab')return;
-      const nodes=[...this.panel.querySelectorAll('button:not(:disabled),[tabindex="0"]')];
+      const nodes=[...this.panel.querySelectorAll('button:not(:disabled),summary,[tabindex="0"]')].filter(n=>n.getClientRects().length);
       if(!nodes.length)return;
       const first=nodes[0],last=nodes.at(-1);
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();e.stopPropagation();last.focus();}
@@ -79,7 +86,7 @@ export class InventoryUI {
   }
   open(view,{forge=false,shop=false,engaged=false}={}) {
     this.lastFocus=document.activeElement;this.view=view;this.forge=forge;this.shop=shop;this.engaged=engaged;
-    this.selected=shop?(view?.merchant?.[0]?.id||''):this.equipped;this.message='';this.root.hidden=false;
+    this.gearTab='arms';this.selected=shop?(view?.merchant?.[0]?.id||''):this.equipped;this.message='';this.root.hidden=false;
     this.paint();this.root.querySelector('[data-gear-action="close"]')?.focus({preventScroll:true});
   }
   update(view,{forge=this.forge,shop=this.shop,engaged=this.engaged}={}) {
@@ -91,21 +98,23 @@ export class InventoryUI {
     if(this.lastFocus?.isConnected && !this.root.contains(this.lastFocus))this.lastFocus.focus?.({preventScroll:true});
   }
   requestClose(){this.close();this.onClose?.();}
-  route(fn,id) {
-    const result=fn?.(id);
+  route(fn,id,arg) {
+    const action=document.activeElement?.dataset?.gearAction;
+    const result=fn?.(id,arg);
     if (typeof result==='string')this.message=result;
-    else if (result?.message||result?.reason)this.message=result.message||result.reason;
+    else if (result?.message||result?.reason||result?.text)this.message=result.message||result.reason||result.text;
     else this.message='';
-    if(!this.root.hidden)this.paint(id);
+    if(!this.root.hidden)this.paint(id,action);
   }
   get equipped(){return pick(this.view?.equippedId,this.view?.equipped?.id,this.view?.equipped,this.view?.weapon?.id,'')}
   get weaponRows(){return asList(pick(this.view?.weapons,this.view?.inventory?.weapons,[])).filter(o=>o&&o.id)}
+  materialName(id){return this.view?.currencyNames?.[id]?.name||labelMaterial(id);}
   get materials(){return asList(pick(this.view?.materials,this.view?.resources,this.view?.inventory?.materials,[])).filter(o=>o?.id)}
   paint(focusId,focusAction='select') {
     if(!this.view)return;
     if(this.shop){this.paintShop(focusId,focusAction);return;}
     const header=HTML('header','gear-header'), heading=HTML('div','gear-headtext');
-    heading.append(HTML('p','gear-breadcrumb','MỘ TRĂNG · ĐẦM VỌNG'),HTML('h2','gear-title',this.forge?'Lò rèn':'Hành trang'));
+    heading.append(HTML('p','gear-breadcrumb',this.view.active?'MỘ TRĂNG · KỶ NGUYÊN TÀN NGUYỆT':'MỘ TRĂNG · ĐẦM VỌNG'),HTML('h2','gear-title',this.forge?'Lò rèn':'Hành trang'));
     heading.lastElementChild.id='gearTitle';
     heading.append(HTML('p','gear-subtitle',this.forge?'Dùng nguyên liệu nhặt được để nâng vũ khí.':'Đổi vũ khí để thay đổi lối đánh và xem quá trình lên cấp.'));
     const close=iconButton('Đóng hành trang','Đóng','close','gear-secondary');close.prepend(uiIcon('x',{size:14}));close.setAttribute('aria-label','Đóng hành trang');
@@ -122,9 +131,9 @@ export class InventoryUI {
       grade.append(meter,HTML('small','gear-muted',meter.value+' / '+meter.max+' XP'));
     }else grade.append(HTML('small','gear-muted',next===0?'Tối đa · '+finite(pick(v.totalXp,xp))+' XP':finite(xp)+' XP'));
     const tokens=HTML('div','gear-resources');tokens.setAttribute('aria-label','Nguyên liệu');
-    const mats=this.materials;
+    const mats=this.materials.filter(m=>finite(pick(m.amount,m.count,m.quantity,0))>0);
     for (const m of mats) {
-      const chip=HTML('span','gear-chip');chip.append(HTML('span','gear-material',pick(m.name,m.label,labelMaterial(m.id))),HTML('b','gear-count',finite(pick(m.amount,m.count,m.quantity,0))));
+      const chip=HTML('span','gear-chip');chip.append(HTML('span','gear-material',pick(m.name,m.label,this.materialName(m.id))),HTML('b','gear-count',finite(pick(m.amount,m.count,m.quantity,0))));
       tokens.append(chip);
     }
     if(!mats.length)tokens.append(HTML('span','gear-muted','Chưa có nguyên liệu'));
@@ -147,7 +156,7 @@ export class InventoryUI {
     }
     if(!rows.length)list.append(HTML('p','gear-muted','Chưa có vũ khí.'));
     const accessories=asList(v.gear), bag=asList(v.items).filter(row=>!mats.some(m=>m.id===row.id));
-    if(accessories.length||bag.length){
+    if(!v.active&&(accessories.length||bag.length)){
       const more=HTML('details','gear-extras');
       more.open=this.extrasOpen??!matchMedia('(max-width: 595px)').matches;
       more.append(HTML('summary','gear-section-title gear-section-minor','Bùa và đồ nhiệm vụ'));
@@ -167,26 +176,93 @@ export class InventoryUI {
     foot.append(HTML('span','gear-muted',this.engaged?'Thoát giao tranh để đổi hoặc nâng vũ khí.':'Esc hoặc I để đóng'));
     this.live=HTML('span','gear-feedback',this.message);
     this.live.setAttribute('role','status');foot.append(this.live);
-    this.panel.replaceChildren(header,summary,grid,foot);
+    const tabs=HTML('nav','gear-tabs');tabs.setAttribute('aria-label','Mục hành trang');
+    for(const [id,label] of [['arms','Vũ khí'],['gear','Giáp & bùa'],['growth','Chỉ số'],['allies','Đồng hành'],...(this.forge?[['craft','Chế đồ']]:[])]){
+      const b=this.lateButton('tab',id,label);b.setAttribute('aria-pressed',String(this.gearTab===id));tabs.append(b);
+    }
+    if(v.active&&this.gearTab!=='arms'&&(this.gearTab!=='craft'||this.forge)){
+      const sheet=this.paintLate();this.panel.replaceChildren(header,summary,tabs,sheet,foot);
+    }else if(v.active)this.panel.replaceChildren(header,summary,tabs,grid,foot);
+    else this.panel.replaceChildren(header,summary,grid,foot);
     if(focusId){
       const target=[...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId&&b.dataset.gearAction===focusAction&&!b.disabled)
         || [...this.panel.querySelectorAll('[data-gear-id]')].find(b=>b.dataset.gearId===focusId);
       target?.focus({preventScroll:true});
     }
   }
+  lateButton(action,id,label,{arg,disabled=false,desc}={}){
+    const b=iconButton(desc||label,label,action,'gear-secondary');
+    b.dataset.gearId=id;if(arg!=null)b.dataset.gearArg=arg;b.disabled=disabled;
+    return b;
+  }
+  lateRow(name,info,buttons=[]){
+    const li=HTML('div','gear-stat-row'),copy=HTML('div','gear-stat-copy');
+    copy.append(HTML('strong','',name));
+    if(info)copy.append(HTML('small','gear-muted',info));
+    li.append(copy);
+    if(buttons.length){const group=HTML('div','gear-stat-actions');group.append(...buttons);li.append(group);}
+    return li;
+  }
+  paintLate(){
+    const v=this.view, sheet=HTML('section','gear-late-sheet');
+    const title=(name,detail)=>{sheet.append(HTML('h3','gear-section-title',name));if(detail)sheet.append(HTML('p','gear-muted',detail));};
+    if(this.gearTab==='growth'){
+      title('Điểm hành trình','Còn '+finite(v.points)+' điểm để phân bổ.');
+      for(const [id,a] of Object.entries(v.attributes||{}))
+        sheet.append(this.lateRow(a.name+' · '+finite(v.stats?.[id]),a.detail,[this.lateButton('allocate',id,'Thêm 1 điểm',{disabled:!a.canAllocate||this.engaged,desc:'Tăng '+a.name})]));
+    }else if(this.gearTab==='gear'){
+      title('Trang bị đang mang','Trang bị có đánh đổi. Đọc tác dụng trước khi đổi.');
+      const slots={head:'Đầu',body:'Thân',arms:'Tay',feet:'Chân',relic1:'Bùa I',relic2:'Bùa II',relic3:'Bùa III'};
+      const stash=asList(v.stash);
+      for(const [slot,name] of Object.entries(slots)){
+        const worn=stash.find(item=>item.id===v.loadout?.[slot]);
+        const choices=stash.filter(item=>item.slot===(slot.startsWith('relic')?'relic':slot)&&!item.equippedIn);
+        const box=HTML('details','gear-loadout');box.id='slot-'+slot;
+        box.open=this.lateExpanded===slot;
+        box.addEventListener('toggle',()=>{if(box.isConnected&&(box.open||this.lateExpanded===slot))this.lateExpanded=box.open?slot:null;});
+        box.append(HTML('summary','gear-slot-summary',name+' · '+(worn?.name||'Trống')));
+        if(worn)box.append(this.lateRow(worn.name,worn.description,[this.lateButton('slot','','Tháo',{arg:slot,disabled:this.engaged,desc:'Tháo '+worn.name})]));
+        for(const a of choices)box.append(this.lateRow(a.name,a.description,[this.lateButton('slot',a.id,'Trang bị',{arg:slot,disabled:this.engaged,desc:'Trang bị '+a.name+' vào '+name})]));
+        if(!worn&&!choices.length)box.append(HTML('p','gear-muted','Chưa có món phù hợp.'));
+        sheet.append(box);
+      }
+      const keepsakes=asList(v.gear).filter(item=>!item.slot);
+      if(keepsakes.length){
+        title('Kỷ vật và dấu ấn');
+        for(const a of keepsakes)sheet.append(this.lateRow(a.name||a.id,a.description));
+      }
+    }else if(this.gearTab==='allies'){
+      title('Đồng hành','Chọn trước khi giao chiến. Nhấn T để gọi.');
+      const list=asList(v.lateSummons);
+      for(const a of list)sheet.append(this.lateRow(a.name+(a.armed?' · Đã chọn':''),a.description+(a.charges?'':' Đã dùng.'),[
+        this.lateButton('summon',a.id,a.armed?'Đã chọn':'Chọn',{disabled:a.armed||this.engaged,desc:'Chọn '+a.name})
+      ]));
+      if(!list.length)sheet.append(HTML('p','gear-muted','Chưa có ai đồng hành. Gặp người trong chuyến đi để mở lựa chọn.'));
+    }else if(this.gearTab==='craft'){
+      title('Chế tại lò','Nguyên liệu chế đồ cũng có thể dùng để nâng vũ khí.');
+      for(const item of asList(v.craft)){
+        const cost=Object.entries(item.cost||{}).map(([id,n])=>n+' '+this.materialName(id)).join(' · ');
+        sheet.append(this.lateRow(item.name,[item.description,cost].filter(Boolean).join('  /  '),[
+          this.lateButton('craft',item.id,item.stock<1?'Đã chế':'Chế',{disabled:!item.canBuy||this.engaged,desc:'Chế '+item.name})
+        ]));
+      }
+      if(!v.craft?.length)sheet.append(HTML('p','gear-muted','Chưa có công thức tại lò này.'));
+    }
+    return sheet;
+  }
   paintShop(focusId,focusAction='select') {
     const header=HTML('header','gear-header'), h=HTML('div','gear-headtext');
-    const title=HTML('h2','gear-title','Sạp Bà Lựu');title.id='gearTitle';
-    h.append(HTML('p','gear-breadcrumb','MỘ TRĂNG · RỪNG CHUÔNG MÙ'),title,
-      HTML('p','gear-subtitle','Đổi Đồng chuông lấy đồ dùng cho chuyến đi.'));
+    const title=HTML('h2','gear-title',this.view.active?'Hàng của người đi đường':'Sạp Bà Lựu');title.id='gearTitle';
+    h.append(HTML('p','gear-breadcrumb',this.view.active?'MỘ TRĂNG · KỶ NGUYÊN TÀN NGUYỆT':'MỘ TRĂNG · RỪNG CHUÔNG MÙ'),title,
+      HTML('p','gear-subtitle',this.view.active?'Đổi nguyên liệu lấy đồ dùng cho chuyến đi.':'Đổi Đồng chuông lấy đồ dùng cho chuyến đi.'));
     const back=iconButton('Đóng sạp hàng','Đóng','close','gear-secondary');back.prepend(uiIcon('x',{size:14}));header.append(h,back);
-    const wallet=finite(this.view.materials?.coin??0);
+    const tender=this.view.active?'cash':'coin',wallet=finite(this.view.materials?.[tender]??0),currency=this.materialName(tender);
     const account=this.view.account??{};
     const summary=HTML('div','gear-summary gear-market-summary');
-    const value=HTML('span','gear-chip');value.append(HTML('span','gear-material','Đồng chuông'),HTML('b','gear-count',wallet));
+    const value=HTML('span','gear-chip');value.append(HTML('span','gear-material',currency),HTML('b','gear-count',wallet));
     summary.append(value,HTML('span',account.debt?'gear-market-debt':'gear-muted',account.line));
     const body=HTML('div','gear-grid'), list=HTML('section','gear-list'), itemPanel=HTML('section','gear-details');
-    const offers=asList(this.view.merchant);
+    const offers=[...asList(this.view.merchant),...(this.view.active?asList(this.view.craft).filter(o=>o.spot===this.view.shop).map(o=>({...o,recipe:true})):[])];
     const item=offers.find(row=>row.id===this.selected)??offers[0];
     this.selected=item?.id??'';
     list.append(HTML('h3','gear-section-title','Hàng trong sạp'));
@@ -195,20 +271,25 @@ export class InventoryUI {
       b.dataset.gearId=o.id;b.setAttribute('aria-pressed',String(this.selected===o.id));
       const ico=HTML('span','gear-glyph gear-glyph-market');ico.append(uiIcon(o.id==='resin'?'hammer':o.id==='settle'?'scroll-text':'backpack'));
       const copy=HTML('span','gear-weapon-copy');
-      copy.append(HTML('span','gear-weapon-title',o.name),HTML('span','gear-muted',o.stock>0?finite(o.cost?.coin)+' Đồng chuông':'Đã bán hết'));
+      copy.append(HTML('span','gear-weapon-title',o.name),HTML('span','gear-muted',o.stock>0?Object.entries(o.cost||{}).map(([id,n])=>n+' '+this.materialName(id)).join(' · '):'Đã bán hết'));
       b.append(ico,copy);list.append(b);
     }
     if(item){
-      const cost=finite(item.cost?.coin);
-      itemPanel.append(HTML('span','gear-label',item.id==='settle'?'SỔ NỢ':'VẬT DỤNG'),
+      const entries=Object.entries(item.cost||{});
+      itemPanel.append(HTML('span','gear-label',item.id==='settle'?'SỔ NỢ':item.recipe?'CÔNG THỨC':'VẬT DỤNG'),
         HTML('h3','gear-item-name',item.name),HTML('p','gear-muted',item.description));
-      const box=HTML('div','gear-cost'), line=HTML('div','gear-cost-line');
-      line.append(HTML('span','',item.id==='settle'?'Số cần trả':'Giá'),
-        HTML('b',wallet<cost?'gear-missing':'',cost+' Đồng chuông'));box.append(line);itemPanel.append(box);
+      const box=HTML('div','gear-cost');
+      for(const [id,cost] of entries){
+        const line=HTML('div','gear-cost-line');
+        line.append(HTML('span','',item.id==='settle'?'Số cần trả':this.materialName(id)),
+          HTML('b',finite(this.view.materials?.[id])<cost?'gear-missing':'',item.id==='settle'?cost+' '+this.materialName(id):cost));
+        box.append(line);
+      }
+      itemPanel.append(box);
       const actions=HTML('div','gear-actions');
-      const b=iconButton('Xác nhận giao dịch',item.stock<1?'Hết hàng':item.id==='settle'?'Thanh toán':'Đổi lấy','buy','gear-primary');
+      const b=iconButton('Xác nhận giao dịch',item.stock<1?'Hết hàng':item.id==='settle'?'Thanh toán':item.recipe?'Chế':'Đổi lấy',item.recipe?'craft':'buy','gear-primary');
       b.dataset.gearId=item.id;b.disabled=!item.canBuy||this.engaged;actions.append(b);
-      if(!item.canBuy&&item.stock>0)actions.append(HTML('span','gear-muted',account.debt&&item.id!=='settle'?'Trả nợ trước khi mua.':'Chưa đủ Đồng chuông.'));
+      if(!item.canBuy&&item.stock>0)actions.append(HTML('span','gear-muted',account.debt&&item.id!=='settle'?'Trả nợ trước khi mua.':this.view.active?'Chưa đủ nguyên liệu.':'Chưa đủ Đồng chuông.'));
       itemPanel.append(actions);
     }else itemPanel.append(HTML('p','gear-muted','Chưa có món nào để đổi.'));
     body.append(list,itemPanel);
@@ -252,7 +333,7 @@ export class InventoryUI {
         const quantity=finite(pick(m.required,m.need,m.cost,m.amount,m.count,m.quantity));
         const holds=this.materials.find(x=>x.id===m.id);
         const have=finite(pick(m.owned,m.have,holds?.amount,holds?.count,holds?.quantity,0));
-        const line=HTML('div','gear-cost-line');line.append(HTML('span','',pick(m.name,m.label,labelMaterial(m.id))),HTML('b',have<quantity?'gear-missing':'',have+' / '+quantity));need.append(line);
+        const line=HTML('div','gear-cost-line');line.append(HTML('span','',pick(m.name,m.label,this.materialName(m.id))),HTML('b',have<quantity?'gear-missing':'',have+' / '+quantity));need.append(line);
       }
     }
     if(need.childNodes.length)page.append(need);
@@ -269,5 +350,13 @@ export class InventoryUI {
       actions.append(up);
     }
     page.append(actions);
+    if(Array.isArray(w.styles)&&w.styles.length>1){
+      const list=HTML('div','gear-art gear-alt-arts');list.append(HTML('span','gear-label','ĐỔI NGUYỆT THỨC'));
+      for(const a of w.styles){
+        const active=a.id===w.artId;
+        list.append(this.lateRow(a.name,a.description,[this.lateButton('art',w.id,active?'Đang dùng':'Dùng',{arg:a.id,disabled:active||this.engaged,desc:'Chọn '+a.name})]));
+      }
+      page.append(list);
+    }
   }
 }

@@ -378,6 +378,7 @@ export class Field {
   }
   const alive=new Set();
   for(const e of run.enemies){
+   if(e.id==='sen-memory')continue; // rendered as the actual volumetric Sen rig in Stage
    let o=this.foes.get(e.id);alive.add(e.id);
    if(!o){o=fieldActor(this.root,e.kind);this.foes.set(e.id,o);}
    const seed=e.k??e.id.length*.91;

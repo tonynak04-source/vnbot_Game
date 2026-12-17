@@ -5,3 +5,10 @@
 #campChoice .forest-decisions kbd{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid #bad5ae4c;border-radius:5px;background:#d9e9cf15;color:#f4f6e2;font:600 11px system-ui}
 .ally-hint{margin-inline-start:8px;color:#d9ffb5;font-size:11px;white-space:nowrap}
 .ally-hint[hidden]{display:none}
+#stop[data-ending="hai-trang"] h2{color:#f4d9ff}
+#stop[data-ending="tra-ten"] h2{color:#dceafa}
+#stop[data-ending="giu-bac"] h2{color:#ffe2a8}
+body[data-realm="late"] #seals>span:not(.ally-hint){display:none}
+.journey-slot{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:12px;margin:.42rem 0;color:#bcccae}
+.journey-slot[hidden]{display:none}
+.journey-slot select{background:#1b2c26;border:1px solid #b7d19553;border-radius:6px;padding:5px 8px;color:#f4f6e4;font:inherit}

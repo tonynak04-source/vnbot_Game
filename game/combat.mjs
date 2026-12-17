@@ -32,6 +32,7 @@ export const MOVES = {
  swell:{name:'Triều dâng',shape:'ring',reach:6.88,inner:2.38,wind:.92,power:32,rest:1.79,red:true},
  storm:{name:'Mạch lũ',shape:'spot',reach:3.34,wind:1.19,power:30,rest:1.31,red:true}
 };
+const upgradedPatterns=[['lance','return','crescent','bloom','echo'],['blackmoon','return','lance','crash','echo','bloom','blackmoon']];
 const patterns=[['crescent','lance','bloom','crescent','crash'],['echo','blackmoon','lance','crash','echo','lance','blackmoon']];
 const SLASH=[
  {land:.172,end:.44,power:15,cost:13,break:12,reach:3.18,lunge:.72},
@@ -81,7 +82,7 @@ export class Run {
   const link=p.action==='cut'&&p.clock>p.duration-.11;
   if(p.action!=='idle'&&!(defensive&&p.action==='cut'&&p.clock>p.attack.land+.055)&&!(link&&(q==='cut'||q==='heavy')))return;
   let cost=0,action=q;
-  if(q==='dodge')cost=22;
+  if(q==='dodge')cost=Math.round(22*(this.limits.dodgeCostMult??1));
   if(q==='parry')cost=9;
   if(q==='heal'&&(!p.potions||p.hp>=this.limits.maxHp)){p.window=0;this.emit('unavailable',p,{why:p.hp>=this.limits.maxHp?'Máu đang đầy':'Không còn bình'});return}
   if(q==='cut'||q==='heavy'){
@@ -89,7 +90,7 @@ export class Run {
    let n=p.chain>0?p.combo%3:0;
    const a=action==='finish'?FINISHER:q==='heavy'?HEAVY:SLASH[n];
    const gain=this.technique(action,q==='cut'?(n+1):0);
-   p.attack={...a,...gain,power:Math.round(a.power*gain.damageMult),break:Math.round(a.break*gain.poiseMult),reach:a.reach+gain.range};
+   p.attack={...a,...gain,power:Math.round(a.power*gain.damageMult),break:Math.round(a.break*gain.poiseMult+(a.break>0?(this.limits.poiseBonus??0):0)),reach:a.reach+gain.range};
    cost=p.attack.cost;
   }
   if(p.energy<cost){if(p.window<.018){this.emit('empty');p.window=0}return}
@@ -181,7 +182,7 @@ export class Run {
   }
   if(b.action!=='idle')return;
   b.dir=angle(b,p);
-  const pattern=patterns[b.phase-1],next=pattern[b.seq%pattern.length],m=MOVES[next];
+  const pattern=(this.chronicleState?.cycle>1?upgradedPatterns:patterns)[b.phase-1],next=pattern[b.seq%pattern.length],m=MOVES[next];
   const target=m.shape==='arc'?2.96:m.shape==='lane'?6.54:m.shape==='circle'?4.1:9;
   if(this.gap>target){
    move(b,b.dir,dt*((b.phase===2?2.85:2.12)+(this.gap>5?1.72:0)));
